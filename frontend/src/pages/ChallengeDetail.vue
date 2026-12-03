@@ -8,10 +8,12 @@ const lifecycle=computed(()=>item.value?.lifecycle_status||item.value?.status)
 const canSubmit=computed(()=>['signup_open','ongoing','active'].includes(lifecycle.value)&&!!pets.value.length&&!item.value?.my_entry_id)
 let refreshTimer:any=null
 function deviceId(){let id=localStorage.getItem('pawverse-device-id');if(!id){id=crypto.randomUUID();localStorage.setItem('pawverse-device-id',id)}return id}
-async function trackAttribution(action:string){if(!watermark.value)return;try{const day=new Date().toISOString().slice(0,10);await api('/events/w/'+watermark.value+'/track',json('POST',{action,idempotency_key:deviceId()+'-'+action+'-'+day}))}catch{}}\nasync function load(){
+async function trackAttribution(action:string){if(!watermark.value)return;try{const day=new Date().toISOString().slice(0,10);await api('/events/w/'+watermark.value+'/track',json('POST',{action,idempotency_key:deviceId()+'-'+action+'-'+day}))}catch{}}
+async function load(){
  error.value='';success.value=''
  try{
-  item.value=await api('/challenges/'+id.value)\n  await trackAttribution('visit')
+  item.value=await api('/challenges/'+id.value)
+  await trackAttribution('visit')
   try{pets.value=await api('/pets')}catch{pets.value=[]}
   if(pets.value.length){const all=await Promise.all(pets.value.map(p=>api('/pets/'+p.id+'/works')));works.value=all.flat().map((w:any)=>({...w,pet_name:pets.value.find(p=>p.id===w.pet_id)?.name||'宠物作品'}));if(!petId.value)petId.value=pets.value[0].id}
  }catch(e:any){error.value=e.message}
