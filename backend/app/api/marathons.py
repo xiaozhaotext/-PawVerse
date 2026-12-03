@@ -81,8 +81,8 @@ def marathon_detail(marathon_id:str,user:User=Depends(current_user),db:Session=D
 @router.post('/admin/marathons',status_code=201)
 def create_marathon(data:MarathonCreateInput,user=Depends(admin),db:Session=Depends(db_session)):
     signup,start,end=map(_utc,(data.signup_starts_at,data.starts_at,data.ends_at))
-    duration=max(1,(end-signup).days)
-    template=db.query(EventTemplate).filter_by(category='marathon',is_active=True).first()
+    duration=max(1,(end-signup).days + (1 if (end-signup).seconds else 0))
+    template=db.query(EventTemplate).filter_by(category='marathon',is_active=True,duration_days=duration).first()
     if not template:
         import json
         stages=[{'key':'registration','label':'报名阶段','start_day':0,'end_day':max(1,(start-signup).days)},
@@ -133,6 +133,15 @@ def end_marathon(marathon_id:str,user=Depends(admin),db:Session=Depends(db_sessi
     if _now() < row.ends_at: raise HTTPException(409,'马拉松尚未到结束时间')
     event=db.get(Event,row.event_id)
     _transition(db,event,user,'ended','线上马拉松结束')
+    db.commit()
+    return _marathon_view(db,row)
+
+@router.post('/admin/marathons/{marathon_id}/publish-results')
+def publish_marathon_results(marathon_id:str,user=Depends(admin),db:Session=Depends(db_session)):
+    row=db.get(Marathon,marathon_id)
+    if not row: raise HTTPException(404,'线上马拉松不存在')
+    event=db.get(Event,row.event_id)
+    _transition(db,event,user,'results_published','发布线上马拉松完赛结果')
     db.commit()
     return _marathon_view(db,row)
 
