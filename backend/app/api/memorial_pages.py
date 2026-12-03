@@ -26,7 +26,7 @@ def _page_view(db,page):
         'pet_birthday':page.pet_birthday,'memorial_text':page.memorial_text,'visibility':page.visibility,
         'share_token':page.share_token,'share_url':'/memorials/share/'+page.share_token,
         'generated_at':_iso(page.generated_at),'preserved_after_pet_delete':page.preserved_after_pet_delete,
-        'timeline':json.loads(page.timeline_json or '[]'),'flowers':counts['flower'],'lights':counts['light']}
+        'timeline':[dict(item,asset_url='/api/memorial-pages/'+page.id+'/assets/'+item['asset']+('?token='+page.share_token if page.visibility=='link' else '')) if item.get('asset') else item for item in json.loads(page.timeline_json or '[]')],'flowers':counts['flower'],'lights':counts['light']}
 
 class MemorialEdit(BaseModel):
     memorial_text:str|None=Field(default=None,max_length=5000)
@@ -156,18 +156,10 @@ def memorial_interact(page_id:str,kind:str,request:Request,token:str|None=None,u
         raise
     return {'success':True,'kind':kind,**_page_view(db,page)}
 
-@router.get('/memorials/{page_id}/assets/{name}')
-def memorial_asset(page_id:str,name:str,db:Session=Depends(db_session)):
+@router.get('/memorial-pages/{page_id}/assets/{name}')
+def memorial_asset(page_id:str,name:str,token:str|None=None,user=Depends(optional_current_user),db:Session=Depends(db_session)):
     page=db.get(MemorialPage,page_id)
-    if not page or page.visibility!='public' or Path(name).name!=name:raise HTTPException(404,'纪念素材不存在')
+    if not page or Path(name).name!=name or not _allowed(page,token=token,owner=user):raise HTTPException(404,'纪念素材不存在')
     path=STORAGE/'memorials'/page_id/name
-    if not path.is_file():raise HTTPException(404,'纪念素材不存在')
-    return FileResponse(path,headers={'Cache-Control':'public, max-age=3600'})
-
-@router.get('/memorials/share/{token}/assets/{name}')
-def shared_memorial_asset(token:str,name:str,db:Session=Depends(db_session)):
-    page=db.query(MemorialPage).filter_by(share_token=token).first()
-    if not page or page.visibility not in ('link','public') or Path(name).name!=name:raise HTTPException(404,'纪念素材不存在')
-    path=STORAGE/'memorials'/page.id/name
     if not path.is_file():raise HTTPException(404,'纪念素材不存在')
     return FileResponse(path,headers={'Cache-Control':'private, max-age=3600'})
