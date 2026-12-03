@@ -28,7 +28,11 @@ def media(kind:str,item_id:str,user:User=Depends(current_user),db:Session=Depend
     row=db.get(cls,item_id) if cls else None
     if not row:raise HTTPException(404)
     pet_id=row.pet_id if kind=='photos' else db.get(PetModel,row.model_id).pet_id if kind=='models' else db.get(Work,row.work_id).pet_id
-    pet_owned(db,pet_id,user)
+    if kind=='works':
+        shared=db.query(ChallengeEntry).join(Challenge,ChallengeEntry.challenge_id==Challenge.id).filter(ChallengeEntry.work_id==row.work_id,Challenge.status.in_(['active','closed','results_published'])).first()
+        if not shared:pet_owned(db,pet_id,user)
+    else:
+        pet_owned(db,pet_id,user)
     path=ROOT/'assets'/'pets'/row.path if kind=='models' and row.source=='preset' else STORAGE/row.path
     if not path.is_file():raise HTTPException(404,'资源文件缺失')
     return FileResponse(path,headers={'Cache-Control':'private, no-store'})
