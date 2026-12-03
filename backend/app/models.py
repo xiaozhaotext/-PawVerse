@@ -351,3 +351,26 @@ class MemorialLeadFollowup(Row, Base):
     actor_user_id=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True)
     note=Column(Text,nullable=False)
     status=Column(String(24),nullable=False,default='')
+
+
+class MemorialPage(Row, Base):
+    __tablename__='memorial_pages'
+    pet_id=Column(ForeignKey('pets.id',ondelete='SET NULL'),nullable=True,unique=True,index=True)
+    owner_user_id=Column(ForeignKey('users.id',ondelete='CASCADE'),nullable=False,index=True)
+    pet_name=Column(String(80),nullable=False)
+    pet_species=Column(String(10),nullable=False)
+    pet_birthday=Column(String(10),nullable=False,default='')
+    memorial_text=Column(Text,nullable=False,default='')
+    visibility=Column(String(16),nullable=False,default='private',server_default='private',index=True)
+    share_token=Column(String(64),nullable=False,unique=True,index=True)
+    timeline_json=Column(Text,nullable=False,default='[]')
+    generated_at=Column(DateTime,nullable=False,default=now)
+    preserved_after_pet_delete=Column(Boolean,nullable=False,default=False,server_default='0')
+
+class MemorialInteraction(Row, Base):
+    __tablename__='memorial_interactions'
+    page_id=Column(ForeignKey('memorial_pages.id',ondelete='CASCADE'),nullable=False,index=True)
+    kind=Column(String(12),nullable=False)
+    visitor_key=Column(String(64),nullable=False)
+    user_id=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True,index=True)
+    __table_args__=(UniqueConstraint('page_id','kind','visitor_key',name='uq_memorial_interaction_visitor'),)
