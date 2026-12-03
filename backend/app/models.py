@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Text, ForeignKey, DateTime, Integer, UniqueConstraint
+from sqlalchemy import Column, String, Text, ForeignKey, DateTime, Integer, Boolean, UniqueConstraint
 from .core import Base
 
 def uid(): return str(uuid.uuid4())
@@ -14,6 +14,7 @@ class User(Row, Base):
     name=Column(String(80), nullable=False)
     password_hash=Column(String(256), nullable=False)
     role=Column(String(24), nullable=False, default='user', server_default='user')
+    is_active=Column(Boolean, nullable=False, default=True, server_default='1')
 class UserSession(Row, Base):
     __tablename__='user_sessions'
     user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
