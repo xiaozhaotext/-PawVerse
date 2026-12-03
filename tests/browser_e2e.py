@@ -190,6 +190,12 @@ def main():
         participant_page.get_by_role('heading',name='和它一起，跑出每一步的意义。').wait_for()
         participant_page.get_by_text('线上打卡赛，非线下实跑赛事',exact=False).wait_for()
         participant_page.get_by_text('已完赛',exact=True).wait_for()
+        participant_page.locator('img[alt="打卡照片凭证"]').wait_for()
+        participant_page.get_by_role('button',name='查看完赛证书').click()
+        with participant_page.expect_download() as download_info:
+            participant_page.get_by_role('button',name='下载证书（SVG）').click()
+        certificate_download=download_info.value
+        assert certificate_download.suggested_filename.endswith('.svg')
         participant_context.close()
 
         page.set_viewport_size({'width':390,'height':844})
