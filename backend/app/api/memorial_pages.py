@@ -78,6 +78,20 @@ def _snapshot(db,pet,page):
 def _allowed(page,token=None,owner=None):
     return bool(owner and owner.id==page.owner_user_id) or page.visibility=='public' or (page.visibility=='link' and token and secrets.compare_digest(page.share_token,token))
 
+@router.get('/memorial-pages')
+def list_own_memorials(user=Depends(current_user),db:Session=Depends(db_session)):
+    rows=db.query(MemorialPage).filter_by(owner_user_id=user.id).order_by(MemorialPage.created_at.desc()).all()
+    return [_page_view(db,row,include_private=True) for row in rows]
+
+@router.get('/memorial-pages/{page_id}')
+def get_own_memorial_by_id(page_id:str,user=Depends(current_user),db:Session=Depends(db_session)):
+    page=db.query(MemorialPage).filter_by(id=page_id,owner_user_id=user.id).first()
+    if not page:raise HTTPException(404,'纪念页不存在')
+    if page.pet_id:
+        pet=db.get(Pet,page.pet_id)
+        if pet:_snapshot(db,pet,page);db.commit()
+    return _page_view(db,page,include_private=True)
+
 @router.post('/pets/{pet_id}/memorial',status_code=201)
 def create_memorial(pet_id:str,user=Depends(current_user),db:Session=Depends(db_session)):
     pet=pet_owned(db,pet_id,user)
