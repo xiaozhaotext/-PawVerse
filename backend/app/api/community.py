@@ -38,32 +38,35 @@ def _counts(db, challenge_id):
     rows=db.query(ChallengeVote.entry_id,func.count(ChallengeVote.id)).filter_by(challenge_id=challenge_id).group_by(ChallengeVote.entry_id).all()
     return {entry_id:count for entry_id,count in rows}
 
-def _entry_view(db, entry, votes):
+def _entry_view(db, entry, votes, public=False):
     pet=db.get(Pet,entry.pet_id)
     work=db.get(Work,entry.work_id)
     media=db.query(WorkMedia).filter_by(work_id=entry.work_id).first()
     payload=view(entry);payload.pop('user_id',None)
+    if public and entry.award_label and entry.challenge_id:
+        challenge=db.get(Challenge,entry.challenge_id)
+        if not challenge or challenge.status!='results_published':payload['award_label']=''
     return {**payload,'pet_name':pet.name if pet else '已删除宠物','work_title':work.title if work else '', 'image_url':'/api/media/works/'+media.id if media else None,'votes':votes.get(entry.id,0),'exposures':db.query(ChallengeAssist).filter_by(entry_id=entry.id).count()}
 
-def _challenge_view(db, challenge, user=None):
+def _challenge_view(db, challenge, user=None, public=False):
     entries=db.query(ChallengeEntry).filter_by(challenge_id=challenge.id).all()
     votes=_counts(db,challenge.id)
     mine=db.query(ChallengeEntry).filter_by(challenge_id=challenge.id,user_id=user.id).first() if user else None
     my_vote=db.query(ChallengeVote).filter_by(challenge_id=challenge.id,user_id=user.id).first() if user else None
     event=_event_for_challenge(db,challenge)
-    return {**view(challenge),'event_id':event.id if event else None,'lifecycle_status':event.status if event else challenge.status,'entry_count':len(entries),'vote_count':sum(votes.values()),'my_entry_id':mine.id if mine else None,'my_vote_entry_id':my_vote.entry_id if my_vote else None,'entries':[{**_entry_view(db,e,votes),'is_mine':bool(user and e.user_id==user.id)} for e in sorted(entries,key=lambda x:(-votes.get(x.id,0),x.created_at))]}
+    return {**view(challenge),'event_id':event.id if event else None,'lifecycle_status':event.status if event else challenge.status,'entry_count':len(entries),'vote_count':sum(votes.values()),'my_entry_id':mine.id if mine else None,'my_vote_entry_id':my_vote.entry_id if my_vote else None,'entries':[{**_entry_view(db,e,votes,public=public),'is_mine':bool(user and e.user_id==user.id)} for e in sorted(entries,key=lambda x:(-votes.get(x.id,0),x.created_at))]}
 
 @router.get('/challenges')
 def challenges(request:Request,db:Session=Depends(db_session)):
     user=_optional_user(request,db)
     rows=db.query(Challenge).filter(Challenge.kind=='community',Challenge.status!='draft').order_by(Challenge.created_at.desc()).all()
-    return [_challenge_view(db,row,user) for row in rows]
+    return [_challenge_view(db,row,user,public=True) for row in rows]
 
 @router.get('/challenges/{challenge_id}')
 def challenge_detail(challenge_id:str,request:Request,db:Session=Depends(db_session)):
     row=db.get(Challenge,challenge_id)
     if not row or row.kind!='community' or row.status=='draft':raise HTTPException(404,'活动不存在')
-    return _challenge_view(db,row,_optional_user(request,db))
+    return _challenge_view(db,row,_optional_user(request,db),public=True)
 
 @router.post('/challenges/{challenge_id}/entries',status_code=201)
 def challenge_entry(challenge_id:str,data:ChallengeEntryInput,user:User=Depends(current_user),db:Session=Depends(db_session)):
@@ -163,14 +166,14 @@ def create_challenge(data:ChallengeInput,user=Depends(admin),db:Session=Depends(
 def pageants(request:Request,db:Session=Depends(db_session)):
     user=_optional_user(request,db)
     rows=db.query(Challenge).filter(Challenge.kind=='pageant',Challenge.status!='draft').order_by(Challenge.created_at.desc()).all()
-    return [_challenge_view(db,row,user) for row in rows]
+    return [_challenge_view(db,row,user,public=True) for row in rows]
 
 @router.get('/pageants/{pageant_id}')
 def pageant_detail(pageant_id:str,request:Request,db:Session=Depends(db_session)):
     row=db.get(Challenge,pageant_id)
     if not row or row.kind!='pageant' or row.status=='draft':
         raise HTTPException(404,'选美活动不存在')
-    return _challenge_view(db,row,_optional_user(request,db))
+    return _challenge_view(db,row,_optional_user(request,db),public=True)
 
 @router.get('/admin/pageants')
 def admin_pageants(user=Depends(admin),db:Session=Depends(db_session)):
