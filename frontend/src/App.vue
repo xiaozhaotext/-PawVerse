@@ -14,6 +14,8 @@ watch(()=>session.user,async user=>{if(!user){isAdmin.value=false;showAdminEntry
    <RouterLink to="/dashboard"><span class="nav-icon">⌂</span>陪伴工作台</RouterLink>
    <RouterLink to="/pets"><span class="nav-icon">♡</span>我的宠物</RouterLink>
    <RouterLink to="/challenges"><span class="nav-icon">✿</span>活动挑战</RouterLink>
+   <RouterLink to="/pageants"><span class="nav-icon">✧</span>线上选美</RouterLink>
+   <RouterLink to="/honors"><span class="nav-icon">♕</span>荣誉墙</RouterLink>
    <RouterLink to="/marathons"><span class="nav-icon">↗</span>线上马拉松</RouterLink>
    <RouterLink to="/profile"><span class="nav-icon">◉</span>个人中心</RouterLink>
    <RouterLink v-if="session.user && showAdminEntry" to="/admin"><span class="nav-icon">✧</span>{{isAdmin?'平台管理':'初始化管理后台'}}</RouterLink>

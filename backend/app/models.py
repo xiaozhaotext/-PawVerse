@@ -91,6 +91,10 @@ class Audit(Row, Base):
 
 class Challenge(Row, Base):
     __tablename__='challenges'
+    kind=Column(String(24),nullable=False,default='community',server_default='community',index=True)
+    pageant_group=Column(String(12),nullable=False,default='mixed',server_default='mixed')
+    jury_weight=Column(Integer,nullable=False,default=70,server_default='70')
+    public_vote_weight=Column(Integer,nullable=False,default=30,server_default='30')
     title=Column(String(100), nullable=False)
     description=Column(Text, nullable=False, default='')
     rules=Column(Text, nullable=False, default='')
@@ -108,6 +112,15 @@ class ChallengeEntry(Row, Base):
     caption=Column(String(500), nullable=False, default='')
     award_label=Column(String(80), nullable=False, default='')
     __table_args__=(UniqueConstraint('challenge_id','user_id'),UniqueConstraint('challenge_id','work_id'))
+
+class PageantJudgeScore(Row, Base):
+    __tablename__='pageant_judge_scores'
+    challenge_id=Column(ForeignKey('challenges.id',ondelete='CASCADE'),nullable=False,index=True)
+    entry_id=Column(ForeignKey('challenge_entries.id',ondelete='CASCADE'),nullable=False,index=True)
+    judge_user_id=Column(ForeignKey('users.id',ondelete='CASCADE'),nullable=False,index=True)
+    score=Column(Integer,nullable=False)
+    comment=Column(String(500),nullable=False,default='')
+    __table_args__=(UniqueConstraint('entry_id','judge_user_id',name='uq_pageant_judge_entry'),)
 
 class ChallengeVote(Row, Base):
     __tablename__='challenge_votes'

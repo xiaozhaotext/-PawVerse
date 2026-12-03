@@ -2,10 +2,10 @@
 import {computed,onMounted,ref} from 'vue'
 import {api} from '../api/client.mjs'
 const tab=ref('overview'),loading=ref(false),error=ref(''),success=ref(''),query=ref(''),needsAdmin=ref(false),bootstrapClosed=ref(false),setupCode=ref(''),claiming=ref(false)
-const dashboard=ref<any>({}),users=ref<any[]>([]),pets=ref<any[]>([]),logs=ref<any[]>([]),assets=ref<any>({}),challenges=ref<any[]>([]),awardEntryId=ref(''),awardLabel=ref(''),eventTemplates=ref<any[]>([]),eventInstances=ref<any[]>([]),eventUsers=ref<any[]>([]),eventForm=ref<any>({name:'14天穿搭挑战模板',category:'community',duration_days:14,watermark_enabled:true}),eventCreate=ref<any>({template_id:'',title:'春日穿搭挑战',description:'晒出宠物最喜欢的春日造型。',starts_at:''}),watermarkUserId=ref(''),watermarkLinks=ref<any>({}),attribution=ref<any>({}),marathons=ref<any[]>([]),marathonForm=ref<any>({title:'爪宇宙线上陪伴马拉松',description:'和宠物一起完成目标里程。',target_km:5,signup_starts_at:'',starts_at:'',ends_at:''})
+const dashboard=ref<any>({}),users=ref<any[]>([]),pets=ref<any[]>([]),logs=ref<any[]>([]),assets=ref<any>({}),challenges=ref<any[]>([]),awardEntryId=ref(''),awardLabel=ref(''),eventTemplates=ref<any[]>([]),eventInstances=ref<any[]>([]),eventUsers=ref<any[]>([]),eventForm=ref<any>({name:'14天穿搭挑战模板',category:'community',duration_days:14,watermark_enabled:true}),eventCreate=ref<any>({template_id:'',title:'春日穿搭挑战',description:'晒出宠物最喜欢的春日造型。',starts_at:''}),watermarkUserId=ref(''),watermarkLinks=ref<any>({}),attribution=ref<any>({}),marathons=ref<any[]>([]),pageants=ref<any[]>([]),pageantForm=ref<any>({title:'PawVerse 年度萌宠线上选美',description:'上传真实宠物作品，参与公开展示与投票。',rules:'每位用户每场选美提交一只宠物的一份真实照片作品；禁止自投；每位账号及设备每场仅可投票一次；禁止虚假图片、刷票与不当内容。',pageant_group:'mixed',jury_weight:70,public_vote_weight:30,starts_at:'',ends_at:''}),pageantScoreInputs=ref<any>({}),marathonForm=ref<any>({title:'爪宇宙线上陪伴马拉松',description:'和宠物一起完成目标里程。',target_km:5,signup_starts_at:'',starts_at:'',ends_at:''})
 const challengeForm=ref({title:'春日穿搭挑战',description:'晒出宠物最喜欢的春日造型。',rules:'每位用户每场活动提交一份作品；每位用户每场活动可投一票；不可为自己的作品投票。',starts_at:'',ends_at:''})
 const config=ref<any>({pages:{home:{title:'它的每一面，都值得被珍藏。',subtitle:'给现实里的小伙伴，一个数字世界的家。',hero_image:'',published:true}},settings:{site_name:'PawVerse 爪宇宙',tagline:'陪它走过一生。',logo_url:'',announcement:'',customer_service:''},features:{},content:{announcement_title:'',announcement_body:'',banners:[],announcements:[]}})
-const tabs=[{id:'overview',label:'数据总览',icon:'◫',group:'工作台'},{id:'users',label:'用户管理',icon:'♙',group:'用户与内容'},{id:'pets',label:'宠物档案',icon:'♡',group:'用户与内容'},{id:'challenges',label:'活动管理',icon:'✿',group:'用户与内容'},{id:'eventEngine',label:'通用事件引擎',icon:'◷',group:'用户与内容'},{id:'marathons',label:'线上马拉松',icon:'↗',group:'用户与内容'},{id:'pages',label:'页面装修',icon:'▧',group:'内容运营'},{id:'content',label:'内容管理',icon:'▤',group:'内容运营'},{id:'assets',label:'3D资产管理',icon:'◇',group:'内容运营'},{id:'features',label:'功能开关',icon:'◉',group:'平台配置'},{id:'settings',label:'站点设置',icon:'⚙',group:'平台配置'},{id:'logs',label:'管理员日志',icon:'≋',group:'平台配置'}]
+const tabs=[{id:'overview',label:'数据总览',icon:'◫',group:'工作台'},{id:'users',label:'用户管理',icon:'♙',group:'用户与内容'},{id:'pets',label:'宠物档案',icon:'♡',group:'用户与内容'},{id:'challenges',label:'活动管理',icon:'✿',group:'用户与内容'},{id:'pageants',label:'线上选美',icon:'✧',group:'用户与内容'},{id:'eventEngine',label:'通用事件引擎',icon:'◷',group:'用户与内容'},{id:'marathons',label:'线上马拉松',icon:'↗',group:'用户与内容'},{id:'pages',label:'页面装修',icon:'▧',group:'内容运营'},{id:'content',label:'内容管理',icon:'▤',group:'内容运营'},{id:'assets',label:'3D资产管理',icon:'◇',group:'内容运营'},{id:'features',label:'功能开关',icon:'◉',group:'平台配置'},{id:'settings',label:'站点设置',icon:'⚙',group:'平台配置'},{id:'logs',label:'管理员日志',icon:'≋',group:'平台配置'}]
 const title=computed(()=>tabs.find(x=>x.id===tab.value)?.label||'平台管理')
 const filteredUsers=computed(()=>users.value.filter(u=>(u.name+' '+u.email).toLowerCase().includes(query.value.toLowerCase())))
 const filteredPets=computed(()=>pets.value.filter(p=>(p.name+' '+p.owner).toLowerCase().includes(query.value.toLowerCase())))
@@ -21,6 +21,7 @@ async function load(){
   if(tab.value==='pets')pets.value=await api('/admin/pets')
   if(tab.value==='assets')assets.value=await api('/admin/assets')
   if(tab.value==='challenges')challenges.value=await api('/admin/challenges')
+  if(tab.value==='pageants'){pageants.value=await api('/admin/pageants');for(const p of pageants.value)for(const e of p.entries||[])pageantScoreInputs.value[e.id]??=e.judge_average||0}
   if(tab.value==='eventEngine'){const [t,e,u]=await Promise.all([api('/admin/event-templates'),api('/admin/events'),api('/admin/users')]);eventTemplates.value=t;eventInstances.value=e;eventUsers.value=u;if(!eventCreate.value.template_id&&t.length)eventCreate.value.template_id=t[0].id;if(!watermarkUserId.value&&u.length)watermarkUserId.value=u[0].id}
   if(tab.value==='marathons')marathons.value=await api('/admin/marathons')
   if(tab.value==='logs')logs.value=await api('/admin/logs')
@@ -30,6 +31,28 @@ async function createChallenge(){try{await api('/admin/challenges',{method:'POST
 async function challengeStatus(item:any,status:string){try{await api('/admin/challenges/'+item.id+'/status?status='+status,{method:'POST'});success.value=status==='active'?'活动已发布':'活动已结束';challenges.value=await api('/admin/challenges')}catch(e:any){error.value=e.message}}
 async function awardChallenge(item:any){try{await api('/admin/challenges/'+item.id+'/awards',{method:'POST',body:JSON.stringify({entry_id:awardEntryId.value,award_label:awardLabel.value})});success.value='荣誉已保存';awardEntryId.value='';awardLabel.value='';challenges.value=await api('/admin/challenges')}catch(e:any){error.value=e.message}}
 async function publishResults(item:any){try{await api('/admin/challenges/'+item.id+'/publish-results',{method:'POST'});success.value='活动结果已发布';challenges.value=await api('/admin/challenges')}catch(e:any){error.value=e.message}}
+
+async function savePageantScore(item:any,entry:any){
+ try{const score=pageantScoreInputs.value[entry.id];await api('/admin/pageants/'+item.id+'/scores',{method:'POST',body:JSON.stringify({entry_id:entry.id,score:Number(score),comment:''})});success.value='评委评分已保存';pageants.value=await api('/admin/pageants')}catch(e:any){error.value=e.message}
+}
+async function createPageant(){
+ try{
+  const row=await api('/admin/pageants',{method:'POST',body:JSON.stringify({...pageantForm.value,starts_at:new Date(pageantForm.value.starts_at).toISOString(),ends_at:new Date(pageantForm.value.ends_at).toISOString()})})
+  pageants.value.unshift(row);success.value='线上选美草稿已创建，并已接入 P1 通用事件引擎'
+ }catch(e:any){error.value=e.message}
+}
+async function advancePageant(item:any,toStatus:string){
+ try{const updated=await api('/admin/events/'+item.event_id+'/transition',{method:'POST',body:JSON.stringify({to_status:toStatus,note:'线上选美运营阶段推进'})});success.value='选美阶段已推进：'+toStatus;pageants.value=await api('/admin/pageants')}catch(e:any){error.value=e.message}
+}
+async function pageantStatus(item:any,status:string){
+ try{await api('/admin/challenges/'+item.id+'/status?status='+status,{method:'POST'});success.value=status==='active'?'选美报名已开放':'选美投票已结束';pageants.value=await api('/admin/pageants')}catch(e:any){error.value=e.message}
+}
+async function awardPageant(item:any){
+ try{await api('/admin/challenges/'+item.id+'/awards',{method:'POST',body:JSON.stringify({entry_id:awardEntryId.value,award_label:awardLabel.value})});success.value='选美荣誉草稿已保存，公布结果后才写入宠物档案';awardEntryId.value='';awardLabel.value='';pageants.value=await api('/admin/pageants')}catch(e:any){error.value=e.message}
+}
+async function publishPageantResults(item:any){
+ try{await api('/admin/challenges/'+item.id+'/publish-results',{method:'POST'});success.value='选美结果已公布，荣誉已沉淀至获奖宠物档案';pageants.value=await api('/admin/pageants')}catch(e:any){error.value=e.message}
+}
 
 async function createMarathon(){try{const row=await api('/admin/marathons',{method:'POST',body:JSON.stringify({...marathonForm.value,signup_starts_at:new Date(marathonForm.value.signup_starts_at).toISOString(),starts_at:new Date(marathonForm.value.starts_at).toISOString(),ends_at:new Date(marathonForm.value.ends_at).toISOString()})});marathons.value.unshift(row);success.value='线上马拉松草稿已创建'}catch(e:any){error.value=e.message}}
 async function marathonAction(item:any,action:string){try{const row=await api('/admin/marathons/'+item.id+'/'+action,{method:'POST'});Object.assign(item,row);success.value='线上马拉松操作成功';marathons.value=await api('/admin/marathons')}catch(e:any){error.value=e.message}}
@@ -135,6 +158,28 @@ onMounted(load)
     <div v-for="row in attribution[item.id]||[]" :key="row.code" class="challenge-admin-entry"><strong>{{row.code}}</strong><span>访问 {{row.counts.visit}} · 报名 {{row.counts.signup}} · 投稿 {{row.counts.submit}} · 投票 {{row.counts.vote}} · 分享 {{row.counts.share}}</span></div>
    </section>
    <section v-if="!eventInstances.length" class="admin-surface table-empty">还没有通用活动实例，请先创建模板和活动。</section>
+  </template>
+  <template v-else-if="tab==='pageants'">
+   <div class="admin-section-heading"><div><h2>线上宠物选美</h2><p>报名征集 → 作品展示 → 公开投票 → 结果公布 → 荣誉沉淀至宠物档案。全程线上，不含线下环节。</p></div><span class="editor-tag">P3 · ONLINE PAGEANT</span></div>
+   <section class="admin-surface cms-form challenge-admin-create">
+    <div class="surface-heading"><div><h3>创建选美活动草稿</h3><p>创建后自动生成 P1 通用事件及四阶段 SOP，确认后再开放报名。</p></div><span class="cms-icon">✧</span></div>
+    <label>选美主题<input v-model="pageantForm.title" maxlength="100"></label>
+    <label>活动介绍<textarea v-model="pageantForm.description" maxlength="2000"></textarea></label>
+    <label>参赛与投票规则<textarea v-model="pageantForm.rules" maxlength="5000"></textarea></label>
+    <div class="challenge-admin-dates"><label>参赛分组<select v-model="pageantForm.pageant_group"><option value="mixed">猫狗混合组（按猫/狗分别排名）</option><option value="cat">猫咪组</option><option value="dog">狗狗组</option></select></label><label>评委分权重（%）<input v-model.number="pageantForm.jury_weight" type="number" min="0" max="100"></label><label>大众票权重（%）<input v-model.number="pageantForm.public_vote_weight" type="number" min="0" max="100"></label></div>
+    <p class="muted">公开计分公式：评委平均分 × {{pageantForm.jury_weight}}% + 组内大众票归一分 × {{pageantForm.public_vote_weight}}%。权重合计必须为 100%。</p>
+    <div class="challenge-admin-dates"><label>报名开始<input v-model="pageantForm.starts_at" type="datetime-local" required></label><label>活动结束<input v-model="pageantForm.ends_at" type="datetime-local" required></label></div>
+    <button class="admin-primary-button" :disabled="!pageantForm.starts_at||!pageantForm.ends_at" @click="createPageant">创建线上选美草稿</button>
+   </section>
+   <div class="admin-section-heading"><div><h2>选美活动与参赛作品</h2><p>报名、投票、荣誉均读取真实数据库记录；结果发布前不会写入宠物荣誉。</p></div></div>
+   <section v-if="!pageants.length" class="admin-surface table-empty">暂无线上选美活动。</section>
+   <section v-for="item in pageants" :key="item.id" class="admin-surface challenge-admin-item">
+    <div class="challenge-admin-heading"><div><h3>{{item.title}}</h3><p>{{item.description}}</p></div><span :class="['challenge-admin-status',item.status]">{{({draft:'草稿',active:'报名/展示中',closed:'投票结束',results_published:'结果已公布'} as any)[item.status]||item.lifecycle_status}}</span></div>
+    <div class="challenge-admin-stats"><span>参赛宠物 <strong>{{item.entry_count}}</strong></span><span>有效投票 <strong>{{item.vote_count}}</strong></span><span>开始 {{new Date(item.starts_at).toLocaleString()}}</span><span>结束 {{new Date(item.ends_at).toLocaleString()}}</span></div>
+    <div class="challenge-admin-actions"><button v-if="item.lifecycle_status==='draft'" class="admin-primary-button" @click="pageantStatus(item,'active')">开放报名</button><button v-if="item.lifecycle_status==='signup_open'" class="admin-primary-button" @click="advancePageant(item,'ongoing')">开放作品展示</button><button v-if="item.lifecycle_status==='ongoing'" class="admin-primary-button" @click="advancePageant(item,'voting')">开启公开投票</button><button v-if="item.lifecycle_status==='voting'" class="admin-action danger-action" @click="advancePageant(item,'ended')">结束投票</button><button v-if="item.lifecycle_status==='ended'" class="admin-primary-button" @click="publishPageantResults(item)">公布结果并归档荣誉</button></div>
+    <div v-if="item.entries?.length" class="challenge-admin-entries"><div v-for="entry in item.entries" :key="entry.id" class="challenge-admin-entry"><span>{{entry.pet_name}} · {{entry.votes}}票</span><strong>{{entry.award_label||'未设置荣誉'}}</strong><span>评委均分 {{entry.judge_average}} · 综合 {{entry.weighted_score}}</span><input v-if="item.status!=='results_published'" v-model="pageantScoreInputs[entry.id]" type="number" min="0" max="100" placeholder="评委分 0-100"><button v-if="item.status!=='results_published'" class="admin-action" @click="savePageantScore(item,entry)">保存评分</button><button v-if="item.status==='closed'" class="admin-action" @click="awardEntryId=entry.id;awardLabel=entry.award_label||'人气萌宠'">设置荣誉</button></div></div>
+    <div v-if="awardEntryId&&hasAwardTarget(item)" class="challenge-award-editor"><input v-model="awardLabel" maxlength="80" placeholder="荣誉名称，例如：人气萌宠、最佳气质奖"><button class="admin-primary-button" @click="awardPageant(item)">保存荣誉</button></div>
+   </section>
   </template>
   <template v-else-if="tab==='marathons'">
    <div class="admin-section-heading"><div><h2>线上马拉松运营</h2><p>只建设线上参与、每日打卡、累计里程和完赛证书；本阶段不包含线下站点。</p></div><span class="editor-tag">P2 · ONLINE ONLY</span></div>

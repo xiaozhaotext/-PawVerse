@@ -39,6 +39,9 @@ class ChallengeInput(BaseModel):
     rules: str = Field(default='',max_length=5000)
     starts_at: str = Field(min_length=10,max_length=40)
     ends_at: str = Field(min_length=10,max_length=40)
+    pageant_group: str = Field(default='mixed',pattern='^(cat|dog|mixed)$')
+    jury_weight: int = Field(default=70,ge=0,le=100)
+    public_vote_weight: int = Field(default=30,ge=0,le=100)
     @model_validator(mode='after')
     def validate_window(self):
         try:
@@ -50,6 +53,8 @@ class ChallengeInput(BaseModel):
         if end.tzinfo is None: end=end.replace(tzinfo=timezone.utc)
         if end <= start:
             raise ValueError('活动结束时间必须晚于开始时间')
+        if self.jury_weight + self.public_vote_weight != 100:
+            raise ValueError('评委分与大众票权重之和必须为 100%')
         return self
 
 class ChallengeEntryInput(BaseModel):
@@ -59,6 +64,11 @@ class ChallengeEntryInput(BaseModel):
 
 class ChallengeVoteInput(BaseModel):
     entry_id: str = Field(min_length=1,max_length=36)
+
+class PageantScoreInput(BaseModel):
+    entry_id: str = Field(min_length=1,max_length=36)
+    score: int = Field(ge=0,le=100)
+    comment: str = Field(default='',max_length=500)
 
 class ChallengeAwardInput(BaseModel):
     entry_id: str = Field(min_length=1,max_length=36)

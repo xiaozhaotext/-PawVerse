@@ -6,6 +6,8 @@ import Pets from '../pages/Pets.vue'
 import PetEditor from '../pages/PetEditor.vue'
 import Admin from '../pages/Admin.vue'
 import Challenges from '../pages/Challenges.vue'
+import Pageants from '../pages/Pageants.vue'
+import HonorWall from '../pages/HonorWall.vue'
 import ChallengeDetail from '../pages/ChallengeDetail.vue'
 import Marathons from '../pages/Marathons.vue'
 const router=createRouter({history:createWebHistory(),routes:[
@@ -16,8 +18,11 @@ const router=createRouter({history:createWebHistory(),routes:[
  {path:'/pets/:id/:section',component:()=>import('../pages/PetDetail.vue'),meta:{auth:true}},
  {path:'/profile',component:()=>import('../pages/Profile.vue'),meta:{auth:true}},
  {path:'/challenges',component:Challenges},
+ {path:'/pageants',component:Pageants},
+ {path:'/honors',component:HonorWall},
  {path:'/marathons',component:Marathons},
  {path:'/share/challenges/:id',component:ChallengeDetail},
+ {path:'/pageants/:id',component:ChallengeDetail},
  {path:'/challenges/:id',component:ChallengeDetail},
  {path:'/admin',component:Admin,meta:{auth:true,admin:true}},
  {path:'/:pathMatch(.*)*',redirect:'/dashboard'}]})
