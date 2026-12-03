@@ -58,10 +58,17 @@ def upgrade():
     template_id=str(uuid.uuid4())
     bind.execute(sa.text("INSERT INTO event_templates (id,created_at,name,category,duration_days,stages_json,watermark_enabled,is_active) VALUES (:id,:created,'首场穿搭挑战模板','community',14,:stages,1,1)"),
       {'id':template_id,'created':datetime.now(timezone.utc).replace(tzinfo=None),'stages':'[{"key":"warmup","label":"预热报名","start_day":0,"end_day":2},{"key":"collection","label":"作品征集","start_day":2,"end_day":7},{"key":"amplification","label":"投票扩散","start_day":7,"end_day":12},{"key":"wrapup","label":"颁奖入库复盘","start_day":12,"end_day":14}]'})
+    # Older P1 preview rows used 'published'; normalize them into the new explicit lifecycle.
+    published=bind.execute(sa.text("SELECT id,created_at FROM events WHERE status='published'")).mappings().all()
+    for row in published:
+        bind.execute(sa.text("UPDATE events SET status='signup_open' WHERE id=:id"),{'id':row['id']})
+        bind.execute(sa.text("INSERT INTO event_transitions (id,created_at,event_id,from_status,to_status,actor_user_id,note) VALUES (:id,:created,:event,'draft','signup_open',NULL,'迁移兼容旧版已发布活动')"),
+          {'id':str(uuid.uuid4()),'created':row['created_at'],'event':row['id']})
     challenges=bind.execute(sa.text("SELECT id,created_at,title,description,status,starts_at,ends_at,created_by FROM challenges")).mappings().all()
     for ch in challenges:
-        start=_date(ch['starts_at']);end=_date(ch['ends_at'])
-        if not start or not end or end<=start: continue
+        start=_date(ch['starts_at']) or _date(str(ch['created_at'])) or datetime.now(timezone.utc).replace(tzinfo=None)
+        end=_date(ch['ends_at'])
+        if not end or end<=start:end=start+__import__('datetime').timedelta(days=14)
         span=end-start
         s1=start+span*0.15;s2=start+span*0.60;s3=start+span*0.90
         old=ch['status']
