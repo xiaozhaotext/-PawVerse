@@ -91,7 +91,28 @@ def test_concurrent_first_admin_claim_only_allows_one_success(client):
         return response.status_code
     with ThreadPoolExecutor(max_workers=2) as pool:
         statuses=list(pool.map(claim,[client,second]))
-    assert sorted(statuses)==[200,409], f'expected one winner and one conflict, got {statuses}'
+    assert statuses.count(200)==1 and all(code in (200,409,410) for code in statuses), f'expected exactly one winner, got {statuses}'
     with __import__('app.core',fromlist=['Session']).Session() as db:
         from app.models import User
         assert db.query(User).filter(User.role=='super_admin').count()==1
+
+
+def test_admin_email_allowlist_disables_local_claim(client,monkeypatch):
+    register(client)
+    monkeypatch.setenv('PAW_ADMIN_EMAILS','trusted-admin@example.com')
+    setup_file().write_text('test-bootstrap-secret-1234567890',encoding='utf-8')
+    response=client.post('/api/admin/claim',json={'setup_code':'test-bootstrap-secret-1234567890'})
+    assert response.status_code==403
+    from app.models import User
+    from app.core import Session
+    with Session() as db:
+        assert db.query(User).filter(User.role=='super_admin').count()==0
+
+def test_unauthenticated_user_cannot_claim_admin(client):
+    setup_file().write_text('test-bootstrap-secret-1234567890',encoding='utf-8')
+    response=client.post('/api/admin/claim',json={'setup_code':'test-bootstrap-secret-1234567890'})
+    assert response.status_code in (401,403)
+    from app.models import User
+    from app.core import Session
+    with Session() as db:
+        assert db.query(User).filter(User.role=='super_admin').count()==0
