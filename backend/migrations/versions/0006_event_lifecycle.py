@@ -57,7 +57,7 @@ def upgrade():
     bind=op.get_bind()
     template_id=str(uuid.uuid4())
     bind.execute(sa.text("INSERT INTO event_templates (id,created_at,name,category,duration_days,stages_json,watermark_enabled,is_active) VALUES (:id,:created,'首场穿搭挑战模板','community',14,:stages,1,1)"),
-      {'id':template_id,'created':datetime.now(timezone.utc).replace(tzinfo=None),'stages':'[{"key":"warmup","label":"预热报名","start_day":0,"end_day":2},{"key":"collection","label":"作品征集","start_day":2,"end_day":7},{"key":"amplification","label":"投票扩散","start_day":7,"end_day":12},{"key":"wrapup","label":"颁奖入库复盘","start_day":12,"end_day":14}]'})
+      {'id':template_id,'created':datetime.now(timezone.utc).replace(tzinfo=None),'stages':'[{"key":"warmup","label":"预热报名","start_day":0,"end_day":3},{"key":"collection","label":"作品征集","start_day":3,"end_day":7},{"key":"amplification","label":"投票扩散","start_day":7,"end_day":11},{"key":"wrapup","label":"颁奖入库复盘","start_day":11,"end_day":14}]'})
     # Older P1 preview rows used 'published'; normalize them into the new explicit lifecycle.
     published=bind.execute(sa.text("SELECT id,created_at FROM events WHERE status='published'")).mappings().all()
     for row in published:
