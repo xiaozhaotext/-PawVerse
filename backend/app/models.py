@@ -326,3 +326,28 @@ class CpsClick(Row, Base):
     user_id=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True,index=True)
     pet_id=Column(ForeignKey('pets.id',ondelete='SET NULL'),nullable=True,index=True)
     destination_url=Column(String(1000),nullable=False)
+
+
+class MemorialLead(Row, Base):
+    __tablename__='memorial_service_leads'
+    user_id=Column(ForeignKey('users.id',ondelete='CASCADE'),nullable=False,index=True)
+    pet_id=Column(ForeignKey('pets.id',ondelete='SET NULL'),nullable=True,index=True)
+    contact_name=Column(String(80),nullable=False)
+    phone=Column(String(32),nullable=False)
+    city=Column(String(80),nullable=False)
+    intent_type=Column(String(32),nullable=False)
+    budget_range=Column(String(40),nullable=False,default='')
+    preferred_contact_time=Column(String(80),nullable=False,default='')
+    message=Column(Text,nullable=False,default='')
+    source=Column(String(80),nullable=False,default='memorial_service_interest')
+    consent_at=Column(DateTime,nullable=False)
+    consent_withdrawn_at=Column(DateTime,nullable=True)
+    status=Column(String(24),nullable=False,default='pending',index=True)
+    assigned_to=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True,index=True)
+
+class MemorialLeadFollowup(Row, Base):
+    __tablename__='memorial_lead_followups'
+    lead_id=Column(ForeignKey('memorial_service_leads.id',ondelete='CASCADE'),nullable=False,index=True)
+    actor_user_id=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True)
+    note=Column(Text,nullable=False)
+    status=Column(String(24),nullable=False,default='')
