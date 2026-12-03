@@ -1,0 +1,118 @@
+from datetime import datetime, timezone
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+from fastapi import Depends, HTTPException
+from .deps import *
+from .admin import admin
+
+def _now():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+def _parse(value):
+    parsed=datetime.fromisoformat(value.replace('Z','+00:00'))
+    if parsed.tzinfo:
+        parsed=parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
+
+def _counts(db, challenge_id):
+    rows=db.query(ChallengeVote.entry_id,func.count(ChallengeVote.id)).filter_by(challenge_id=challenge_id).group_by(ChallengeVote.entry_id).all()
+    return {entry_id:count for entry_id,count in rows}
+
+def _entry_view(db, entry, votes):
+    pet=db.get(Pet,entry.pet_id)
+    work=db.get(Work,entry.work_id)
+    media=db.query(WorkMedia).filter_by(work_id=entry.work_id).first()
+    payload=view(entry);payload.pop('user_id',None)
+    return {**payload,'pet_name':pet.name if pet else '已删除宠物','work_title':work.title if work else '', 'image_url':'/api/media/works/'+media.id if media else None,'votes':votes.get(entry.id,0)}
+
+def _challenge_view(db, challenge, user=None):
+    entries=db.query(ChallengeEntry).filter_by(challenge_id=challenge.id).all()
+    votes=_counts(db,challenge.id)
+    mine=db.query(ChallengeEntry).filter_by(challenge_id=challenge.id,user_id=user.id).first() if user else None
+    my_vote=db.query(ChallengeVote).filter_by(challenge_id=challenge.id,user_id=user.id).first() if user else None
+    return {**view(challenge),'entry_count':len(entries),'vote_count':sum(votes.values()),'my_entry_id':mine.id if mine else None,'my_vote_entry_id':my_vote.entry_id if my_vote else None,'entries':[{**_entry_view(db,e,votes),'is_mine':bool(user and e.user_id==user.id)} for e in sorted(entries,key=lambda x:(-votes.get(x.id,0),x.created_at))]}
+
+@router.get('/challenges')
+def challenges(user:User=Depends(current_user),db:Session=Depends(db_session)):
+    rows=db.query(Challenge).filter(Challenge.status!='draft').order_by(Challenge.created_at.desc()).all()
+    return [_challenge_view(db,row,user) for row in rows]
+
+@router.get('/challenges/{challenge_id}')
+def challenge_detail(challenge_id:str,user:User=Depends(current_user),db:Session=Depends(db_session)):
+    row=db.get(Challenge,challenge_id)
+    if not row or row.status=='draft':raise HTTPException(404,'活动不存在')
+    return _challenge_view(db,row,user)
+
+@router.post('/challenges/{challenge_id}/entries',status_code=201)
+def challenge_entry(challenge_id:str,data:ChallengeEntryInput,user:User=Depends(current_user),db:Session=Depends(db_session)):
+    challenge=db.get(Challenge,challenge_id)
+    if not challenge or challenge.status!='active':raise HTTPException(409,'活动当前不接受作品')
+    now=_now()
+    if now<_parse(challenge.starts_at) or now>_parse(challenge.ends_at):raise HTTPException(409,'当前不在作品征集时间内')
+    pet=pet_owned(db,data.pet_id,user)
+    work=db.get(Work,data.work_id)
+    if not work or work.pet_id!=pet.id:raise HTTPException(404,'作品不存在或不属于这只宠物')
+    if not db.query(WorkMedia).filter_by(work_id=work.id).first():raise HTTPException(422,'作品必须包含至少一张图片')
+    if db.query(ChallengeEntry).filter_by(challenge_id=challenge_id,user_id=user.id).first():raise HTTPException(409,'每位用户在本场活动只能提交一份作品')
+    row=ChallengeEntry(challenge_id=challenge_id,user_id=user.id,pet_id=pet.id,work_id=work.id,caption=data.caption)
+    db.add(row)
+    try:db.commit()
+    except IntegrityError:db.rollback();raise HTTPException(409,'该作品已提交，或你已参加本场活动')
+    db.refresh(row);audit(db,user,'challenge.entry:'+challenge_id);db.commit()
+    return _entry_view(db,row,{})
+
+@router.post('/challenges/{challenge_id}/votes',status_code=201)
+def challenge_vote(challenge_id:str,data:ChallengeVoteInput,user:User=Depends(current_user),db:Session=Depends(db_session)):
+    challenge=db.get(Challenge,challenge_id)
+    if not challenge or challenge.status!='active':raise HTTPException(409,'当前活动不开放投票')
+    now=_now()
+    if now<_parse(challenge.starts_at) or now>_parse(challenge.ends_at):raise HTTPException(409,'当前不在投票时间内')
+    entry=db.get(ChallengeEntry,data.entry_id)
+    if not entry or entry.challenge_id!=challenge_id:raise HTTPException(404,'参赛作品不存在')
+    if entry.user_id==user.id:raise HTTPException(403,'不能给自己的作品投票')
+    row=ChallengeVote(challenge_id=challenge_id,entry_id=entry.id,user_id=user.id)
+    db.add(row)
+    try:db.commit()
+    except IntegrityError:db.rollback();raise HTTPException(409,'每位用户在本场活动只能投票一次')
+    db.refresh(row)
+    return {'success':True,'entry_id':entry.id}
+
+@router.get('/admin/challenges')
+def admin_challenges(user=Depends(admin),db:Session=Depends(db_session)):
+    return [_challenge_view(db,x) for x in db.query(Challenge).order_by(Challenge.created_at.desc()).all()]
+
+@router.post('/admin/challenges',status_code=201)
+def create_challenge(data:ChallengeInput,user=Depends(admin),db:Session=Depends(db_session)):
+    row=Challenge(**data.model_dump(),created_by=user.id,status='draft')
+    db.add(row);db.flush();audit(db,user,'challenge.create:'+row.id);db.commit();db.refresh(row)
+    return _challenge_view(db,row)
+
+@router.post('/admin/challenges/{challenge_id}/status')
+def set_challenge_status(challenge_id:str,status:str,user=Depends(admin),db:Session=Depends(db_session)):
+    if status not in ('active','closed'):raise HTTPException(422,'状态只能设置为 active 或 closed')
+    row=db.get(Challenge,challenge_id)
+    if not row:raise HTTPException(404,'活动不存在')
+    if row.status=='results_published':raise HTTPException(409,'结果已发布，不能再修改活动状态')
+    if status=='active' and row.status not in ('draft','active'):raise HTTPException(409,'已结束活动不能重新开启')
+    row.status=status;audit(db,user,'challenge.status:'+challenge_id+':'+status);db.commit()
+    return _challenge_view(db,row)
+
+@router.post('/admin/challenges/{challenge_id}/awards')
+def assign_award(challenge_id:str,data:ChallengeAwardInput,user=Depends(admin),db:Session=Depends(db_session)):
+    challenge=db.get(Challenge,challenge_id)
+    if not challenge:raise HTTPException(404,'活动不存在')
+    if challenge.status not in ('closed','results_published'):raise HTTPException(409,'请先结束活动，再设置荣誉')
+    entry=db.get(ChallengeEntry,data.entry_id)
+    if not entry or entry.challenge_id!=challenge_id:raise HTTPException(404,'参赛作品不存在')
+    entry.award_label=data.award_label.strip()
+    if not entry.award_label:raise HTTPException(422,'荣誉名称不能为空')
+    audit(db,user,'challenge.award:'+entry.id);db.commit()
+    return _entry_view(db,entry,_counts(db,challenge_id))
+
+@router.post('/admin/challenges/{challenge_id}/publish-results')
+def publish_challenge_results(challenge_id:str,user=Depends(admin),db:Session=Depends(db_session)):
+    row=db.get(Challenge,challenge_id)
+    if not row:raise HTTPException(404,'活动不存在')
+    if row.status!='closed':raise HTTPException(409,'请先结束活动')
+    row.status='results_published';audit(db,user,'challenge.results:'+challenge_id);db.commit()
+    return _challenge_view(db,row)
