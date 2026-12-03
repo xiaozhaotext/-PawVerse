@@ -100,7 +100,7 @@ def create_marathon(data:MarathonCreateInput,user=Depends(admin),db:Session=Depe
             starts_at=signup+timedelta(days=stage['start_day']),ends_at=signup+timedelta(days=stage['end_day']),status='pending'))
     row=Marathon(event_id=event.id,title=data.title,description=data.description,target_km=data.target_km,
         starts_at=start,ends_at=end,created_by=user.id)
-    db.add(row);audit(db,user,'marathon.create:'+row.id);db.commit();db.refresh(row)
+    db.add(row);db.flush();audit(db,user,'marathon.create:'+row.id);db.commit();db.refresh(row)
     return _marathon_view(db,row)
 
 @router.get('/admin/marathons')
