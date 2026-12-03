@@ -70,11 +70,14 @@ def test_pet_delete_requires_confirmation_and_preserves_memorial_snapshot(client
         db.add(Memory(pet_id=pet_id,title='珍贵回忆',content='一起看过日落'))
         db.commit()
     page=client.post(f'/api/pets/{pet_id}/memorial',json={}).json()
+    client.patch('/api/memorial-pages/'+page['id'],json={'visibility':'link'})
     blocked=client.delete(f'/api/pets/{pet_id}')
     assert blocked.status_code==409,blocked.text
     deleted=client.delete(f'/api/pets/{pet_id}?preserve_memorial=true')
     assert deleted.status_code==200,deleted.text
     assert client.get(f'/api/pets/{pet_id}').status_code==404
+    owner_view=client.get('/api/memorial-pages/'+page['id'])
+    assert owner_view.status_code==200,owner_view.text
     preserved=client.get(f'/api/memorials/share/{page["share_token"]}')
     assert preserved.status_code==200,preserved.text
     assert preserved.json()['preserved_after_pet_delete'] is True
