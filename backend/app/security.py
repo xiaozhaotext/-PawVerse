@@ -11,18 +11,24 @@ def verify(password, stored):
     salt,value=stored.split(':')
     return hmac.compare_digest(hashlib.scrypt(password.encode(),salt=salt.encode(),n=16384,r=8,p=1).hex(),value)
 def digest(token): return hashlib.sha256(token.encode()).hexdigest()
+def is_user_suspended(user):
+    if not user or not user.is_active:
+        return True
+    try:
+        cfg=json.loads((STORAGE/'admin-console.json').read_text('utf-8'))
+        return user.email.lower() in {x.lower() for x in cfg.get('suspended_users',[])}
+    except FileNotFoundError:
+        return False
+
 def current_user(request:Request, db:Session=Depends(db_session)):
     token=request.cookies.get('paw_session','')
     session=db.query(UserSession).filter_by(token_hash=digest(token)).first()
     if not session or session.expires_at<now(): raise HTTPException(401,'请先登录')
     user=db.get(User,session.user_id)
-    if not user or not user.is_active:
-        raise HTTPException(403,'账号已被停用或不存在')
-    try:
-        cfg=json.loads((STORAGE/'admin-console.json').read_text('utf-8'))
-        if user and user.email.lower() in {x.lower() for x in cfg.get('suspended_users',[])}:
-            raise HTTPException(403,'账号已被平台停用')
-    except FileNotFoundError: pass
+    if not user:
+        raise HTTPException(401,'登录状态已失效')
+    if is_user_suspended(user):
+        raise HTTPException(403,'账号已被平台停用')
     return user
 def issue(db,user,response):
     token=secrets.token_urlsafe(32)
