@@ -123,3 +123,50 @@ class PasswordResetToken(Row, Base):
     token_hash=Column(String(64), unique=True, nullable=False)
     expires_at=Column(DateTime, nullable=False)
     used_at=Column(DateTime, nullable=True)
+
+
+class EventTemplate(Row, Base):
+    __tablename__='event_templates'
+    name=Column(String(100),nullable=False)
+    category=Column(String(40),nullable=False,default='community')
+    duration_days=Column(Integer,nullable=False,default=14)
+    stages_json=Column(Text,nullable=False)
+    watermark_enabled=Column(Boolean,nullable=False,default=True,server_default='1')
+    is_active=Column(Boolean,nullable=False,default=True,server_default='1')
+
+class Event(Row, Base):
+    __tablename__='events'
+    template_id=Column(ForeignKey('event_templates.id',ondelete='SET NULL'),nullable=True,index=True)
+    title=Column(String(120),nullable=False)
+    description=Column(Text,nullable=False,default='')
+    status=Column(String(24),nullable=False,default='draft',index=True)
+    starts_at=Column(DateTime,nullable=False)
+    ends_at=Column(DateTime,nullable=False)
+    created_by=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True)
+
+class EventStage(Row, Base):
+    __tablename__='event_stages'
+    event_id=Column(ForeignKey('events.id',ondelete='CASCADE'),nullable=False,index=True)
+    stage_key=Column(String(32),nullable=False)
+    label=Column(String(80),nullable=False)
+    starts_at=Column(DateTime,nullable=False)
+    ends_at=Column(DateTime,nullable=False)
+    status=Column(String(20),nullable=False,default='pending')
+    __table_args__=(UniqueConstraint('event_id','stage_key',name='uq_event_stage_key'),)
+
+class EventWatermark(Row, Base):
+    __tablename__='event_watermarks'
+    event_id=Column(ForeignKey('events.id',ondelete='CASCADE'),nullable=False,index=True)
+    code=Column(String(32),nullable=False,unique=True,index=True)
+    owner_user_id=Column(ForeignKey('users.id',ondelete='CASCADE'),nullable=False,index=True)
+    target_url=Column(String(500),nullable=False)
+    is_active=Column(Boolean,nullable=False,default=True,server_default='1')
+
+class EventAttribution(Row, Base):
+    __tablename__='event_attributions'
+    event_id=Column(ForeignKey('events.id',ondelete='CASCADE'),nullable=False,index=True)
+    watermark_id=Column(ForeignKey('event_watermarks.id',ondelete='CASCADE'),nullable=False,index=True)
+    action=Column(String(24),nullable=False)
+    idempotency_key=Column(String(64),nullable=False)
+    occurred_at=Column(DateTime,nullable=False,default=now)
+    __table_args__=(UniqueConstraint('watermark_id','idempotency_key',name='uq_event_attribution_idempotency'),)
