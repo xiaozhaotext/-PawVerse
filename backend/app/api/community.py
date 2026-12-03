@@ -111,6 +111,8 @@ def challenge_vote(challenge_id:str,data:ChallengeVoteInput,request:Request,user
 def assist_entry(challenge_id:str,entry_id:str,request:Request,db:Session=Depends(db_session)):
     challenge=db.get(Challenge,challenge_id)
     if not challenge or challenge.status=='draft':raise HTTPException(404,'活动不存在')
+    event=_event_for_challenge(db,challenge)
+    if event and event.status not in ('signup_open','ongoing','voting'):raise HTTPException(409,'当前阶段不接受好友助力')
     entry=db.get(ChallengeEntry,entry_id)
     if not entry or entry.challenge_id!=challenge_id:raise HTTPException(404,'参赛作品不存在')
     device=_device_hash(request)
