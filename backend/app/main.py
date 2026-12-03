@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
-from .api import router
+from .api import router, public_router
 from .core import ROOT
 from .services import worker
 
@@ -24,6 +24,7 @@ async def origin_guard(request:Request,call_next):
     response.headers['X-Content-Type-Options']='nosniff'
     return response
 app.include_router(router)
+app.include_router(public_router)
 dist=ROOT/'frontend'/'dist'
 if dist.exists():
     app.mount('/assets',StaticFiles(directory=dist/'assets'),name='assets')
