@@ -27,10 +27,10 @@ def upgrade():
         sa.Column('challenge_id',sa.String(36),sa.ForeignKey('challenges.id',ondelete='CASCADE'),nullable=False),
         sa.Column('user_id',sa.String(36),sa.ForeignKey('users.id',ondelete='CASCADE'),nullable=False),
         sa.Column('pet_id',sa.String(36),sa.ForeignKey('pets.id',ondelete='CASCADE'),nullable=False),
-        sa.Column('work_id',sa.String(36),sa.ForeignKey('works.id',ondelete='CASCADE'),nullable=False,unique=True),
+        sa.Column('work_id',sa.String(36),sa.ForeignKey('works.id',ondelete='CASCADE'),nullable=False),
         sa.Column('caption',sa.String(500),nullable=False,server_default=''),
         sa.Column('award_label',sa.String(80),nullable=False,server_default=''),
-        sa.UniqueConstraint('challenge_id','user_id',name='uq_challenge_entry_user'),
+        sa.UniqueConstraint('challenge_id','user_id',name='uq_challenge_entry_user'),\n        sa.UniqueConstraint('challenge_id','work_id',name='uq_challenge_entry_work'),
     )
     op.create_index('ix_challenge_entries_challenge_id','challenge_entries',['challenge_id'])
     op.create_index('ix_challenge_entries_user_id','challenge_entries',['user_id'])
