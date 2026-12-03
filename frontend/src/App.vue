@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import {computed} from 'vue'
+import {onMounted,ref} from 'vue'
 import {useSession} from './stores/session'
 import {onMounted,ref} from 'vue'
 const session=useSession(),isAdmin=ref(false)
 onMounted(async()=>{try{const response=await fetch('/api/admin/me',{credentials:'same-origin'});isAdmin.value=response.ok}catch{isAdmin.value=false}})
-const isAdmin=computed(()=>session.user?.email==='admin@pawverse.local')
 </script>
 <template>
 <div class="shell">
