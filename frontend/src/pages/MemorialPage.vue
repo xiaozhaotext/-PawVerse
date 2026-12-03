@@ -4,14 +4,15 @@ import {useRoute,RouterLink} from 'vue-router'
 import {api,json} from '../api/client.mjs'
 const route=useRoute(),page=ref<any>(null),exists=ref(false),busy=ref(false),error=ref(''),notice=ref(''),memorialText=ref(''),visibility=ref('private')
 const ownerPetId=computed(()=>route.params.petId?String(route.params.petId):'')
+const managePageId=computed(()=>route.params.managePageId?String(route.params.managePageId):'')
 const shareToken=computed(()=>route.params.token?String(route.params.token):'')
 const publicId=computed(()=>route.params.pageId?String(route.params.pageId):'')
-const ownerMode=computed(()=>!!ownerPetId.value)
+const ownerMode=computed(()=>!!ownerPetId.value||!!managePageId.value)
 const assetBase=computed(()=>shareToken.value?'/api/memorials/share/'+shareToken.value:'/api/memorials/'+(page.value?.id||publicId.value))
 async function load(){
  error.value=''
  if(ownerMode.value){
-  try{page.value=await api('/pets/'+ownerPetId.value+'/memorial');exists.value=true;memorialText.value=page.value.memorial_text;visibility.value=page.value.visibility}
+  try{page.value=managePageId.value?await api('/memorial-pages/'+managePageId.value):await api('/pets/'+ownerPetId.value+'/memorial');exists.value=true;memorialText.value=page.value.memorial_text;visibility.value=page.value.visibility}
   catch(e:any){if(e.message.includes('尚未生成')){exists.value=false;page.value=null}else error.value=e.message}
  }else{
   page.value=shareToken.value?await api('/memorials/share/'+shareToken.value):await api('/memorials/'+publicId.value)
@@ -23,7 +24,7 @@ async function create(){busy.value=true;error.value='';try{page.value=await api(
 async function save(){busy.value=true;error.value='';try{page.value=await api('/memorial-pages/'+page.value.id,json('PATCH',{memorial_text:memorialText.value,visibility:visibility.value}));notice.value='纪念文字与可见性已保存'}catch(e:any){error.value=e.message}finally{busy.value=false}}
 async function refresh(){busy.value=true;try{page.value=await api('/memorial-pages/'+page.value.id+'/refresh',json('POST',{}));memorialText.value=page.value.memorial_text;notice.value='已从宠物档案同步最新事实记录'}catch(e:any){error.value=e.message}finally{busy.value=false}}
 async function interact(kind:string){busy.value=true;error.value='';try{const suffix=shareToken.value?'?token='+encodeURIComponent(shareToken.value):'';page.value=await api('/memorials/'+page.value.id+'/interactions/'+kind+suffix,json('POST',{}));notice.value=kind==='flower'?'已献上一朵花':'已点亮一份思念'}catch(e:any){error.value=e.message}finally{busy.value=false}}
-async function copyLink(){const url=location.origin+(page.value.visibility==='public'?'/memorials/'+page.value.id:page.value.share_url);await navigator.clipboard.writeText(url);notice.value='分享链接已复制'}
+async async function copyLink(){if(page.value.visibility==='private'){notice.value='请先将可见性改为“持链接的人”或“公开展示”，再复制分享链接';return}const url=location.origin+(page.value.visibility==='public'?'/memorials/'+page.value.id:page.value.share_url);await navigator.clipboard.writeText(url);notice.value='分享链接已复制'}
 function escapeXml(s:string){return s.replace(/[<>&'"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c] as string))}
 function exportImage(){const lines=[page.value.pet_name+' · 一生纪念',page.value.memorial_text||'珍贵的陪伴，值得被铭记。',...page.value.timeline.map((x:any)=>(x.happened_at||'').slice(0,10)+'  '+x.title+'  '+(x.content||''))];const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="'+Math.max(520,180+lines.length*48)+'" viewBox="0 0 1200 '+Math.max(520,180+lines.length*48)+'"><rect width="100%" height="100%" fill="#f7f5ef"/><text x="72" y="92" font-size="42" fill="#29433c" font-family="serif">'+escapeXml(lines[0])+'</text>'+lines.slice(1).map((line,i)=>'<text x="72" y="'+(168+i*48)+'" font-size="24" fill="#46554f" font-family="sans-serif">'+escapeXml(line.slice(0,90))+'</text>').join('')+'</svg>';const blob=new Blob([svg],{type:'image/svg+xml'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=(page.value.pet_name||'pet')+'-memorial.svg';a.click();URL.revokeObjectURL(url)}
 function exportPdf(){window.print()}
@@ -39,9 +40,9 @@ function exportPdf(){window.print()}
  <section v-if="ownerMode" class="memorial-owner panel"><h2>纪念页管理</h2><label>谁可以看<select v-model="visibility"><option value="private">仅自己</option><option value="link">持链接的人</option><option value="public">公开展示</option></select></label><div class="actions"><button :disabled="busy" @click="save">保存纪念页</button><button class="secondary" :disabled="busy" @click="refresh">同步最新档案</button><button class="secondary" @click="copyLink">复制分享链接</button></div><div class="actions"><button class="secondary" @click="exportPdf">打印 / 保存 PDF</button><button class="secondary" @click="exportImage">导出图片 SVG</button></div><p class="small-note">时间线仅汇总已有档案、作品、完赛、已公布荣誉与回忆，不生成推测内容。</p></section>
  <section v-else class="memorial-export"><button class="secondary" @click="exportPdf">打印 / 保存 PDF</button><button class="secondary" @click="exportImage">导出图片 SVG</button></section>
  <p v-if="notice" class="success" role="status">{{notice}}</p><p v-if="error" class="error" role="alert">{{error}}</p>
- <RouterLink v-if="ownerMode" class="button secondary" :to="'/pets/'+ownerPetId">返回宠物档案</RouterLink>
+ <RouterLink v-if="ownerPetId" class="button secondary" :to="'/pets/'+ownerPetId">返回宠物档案</RouterLink>
 </main>
-<section v-else-if="ownerMode&&!exists" class="panel memorial-start"><div class="memorial-kicker">A LIFE TO REMEMBER</div><h1>为它珍藏一生</h1><p>一键整理已经存在的宠物档案、作品、完赛、已公布荣誉与回忆。纪念页默认仅自己可见，之后可由主人自主调整。</p><button :disabled="busy" @click="create">{{busy?'正在整理…':'一键生成纪念页'}}</button><p v-if="error" class="error">{{error}}</p><RouterLink :to="'/pets/'+ownerPetId">返回宠物档案</RouterLink></section>
+<section v-else-if="ownerMode&&!exists" class="panel memorial-start"><div class="memorial-kicker">A LIFE TO REMEMBER</div><h1>为它珍藏一生</h1><p>一键整理已经存在的宠物档案、作品、完赛、已公布荣誉与回忆。纪念页默认仅自己可见，之后可由主人自主调整。</p><button :disabled="busy" @click="create">{{busy?'正在整理…':'一键生成纪念页'}}</button><p v-if="error" class="error">{{error}}</p><RouterLink v-if="ownerPetId" :to="'/pets/'+ownerPetId">返回宠物档案</RouterLink><RouterLink v-else to="/profile">返回个人中心</RouterLink></section>
 <section v-else class="panel"><h2>纪念页暂不可见</h2><p>{{error||'该纪念页不存在、已关闭分享或仅主人可见。'}}</p></section>
 </template>
 <style scoped>
