@@ -104,12 +104,13 @@ def test_pageant_full_online_lifecycle_and_pet_honor_archive(client):
     finally:
         app.dependency_overrides.pop(admin,None)
 
-    register(client,'pageant-voter@example.com')
-    vote=client.post(f'/api/challenges/{pageant_id}/votes',json={'entry_id':entry_id},headers={'X-Device-ID':'pageant-voter-device-001'})
+    voter_client=TestClient(app)
+    register(voter_client,'pageant-voter@example.com')
+    vote=voter_client.post(f'/api/challenges/{pageant_id}/votes',json={'entry_id':entry_id},headers={'X-Device-ID':'pageant-voter-device-001'})
     assert vote.status_code==201,vote.text
-    duplicate_vote=client.post(f'/api/challenges/{pageant_id}/votes',json={'entry_id':entry_id},headers={'X-Device-ID':'pageant-voter-device-001'})
+    duplicate_vote=voter_client.post(f'/api/challenges/{pageant_id}/votes',json={'entry_id':entry_id},headers={'X-Device-ID':'pageant-voter-device-001'})
     assert duplicate_vote.status_code==409
-    public=client.get(f'/api/pageants/{pageant_id}')
+    public=voter_client.get(f'/api/pageants/{pageant_id}')
     assert public.json()['vote_count']==1
 
     app.dependency_overrides[admin]=lambda:admin_user
