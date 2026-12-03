@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Text, ForeignKey, DateTime, Integer, Boolean, UniqueConstraint
+from sqlalchemy import Column, String, Text, ForeignKey, DateTime, Integer, Boolean, UniqueConstraint, Index, text
 from .core import Base
 
 def uid(): return str(uuid.uuid4())
@@ -15,6 +15,7 @@ class User(Row, Base):
     password_hash=Column(String(256), nullable=False)
     role=Column(String(24), nullable=False, default='user', server_default='user')
     is_active=Column(Boolean, nullable=False, default=True, server_default='1')
+    __table_args__=(Index('uq_users_single_super_admin','role',unique=True,sqlite_where=text("role = 'super_admin'"),postgresql_where=text("role = 'super_admin'")),)
 class UserSession(Row, Base):
     __tablename__='user_sessions'
     user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
