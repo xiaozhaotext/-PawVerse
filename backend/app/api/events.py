@@ -155,7 +155,8 @@ def create_watermark(event_id:str,data:WatermarkInput,user=Depends(admin),db:Ses
     code=secrets.token_urlsafe(12).replace('-','').replace('_','')[:16]
     row=EventWatermark(event_id=event.id,code=code,owner_user_id=data.owner_user_id,target_url=data.target_url)
     db.add(row);audit(db,user,'event.watermark:'+event.id);db.commit();db.refresh(row)
-    return {**view(row),'share_url':f'/events/{event.id}?wm={code}'}
+    share_path=f'/share/challenges/{event.legacy_challenge_id}' if event.legacy_challenge_id else f'/events/{event.id}'
+    return {**view(row),'share_url':share_path+f'?wm={code}'}
 
 @router.post('/events/w/{code}/track',status_code=201)
 def track_watermark(code:str,data:AttributionInput,db:Session=Depends(db_session)):
