@@ -56,6 +56,46 @@ def test_wardrobe_and_foreign_keys():
         user,_=owner(db);pet=api.create_pet(PetInput(name='猫',species='cat'),user,db)
         api.wear(pet['id'],'mint',user,db)
         assert api.worn(pet['id'],user,db)['id']=='mint'
-        assert len(Base.metadata.tables)==17
+        assert len(Base.metadata.tables)==20
         from sqlalchemy import text
         assert db.execute(text('PRAGMA foreign_key_check')).all()==[]
+
+def test_community_challenge_closed_loop(monkeypatch):
+    from datetime import datetime, timedelta
+    from app.schemas import ChallengeInput, ChallengeEntryInput, ChallengeVoteInput, ChallengeAwardInput
+    from app.models import Challenge, ChallengeEntry, ChallengeVote, Work, WorkMedia
+    from fastapi import HTTPException
+    monkeypatch.setenv('PAW_ADMIN_EMAILS','owner@example.com')
+    with Session() as db:
+        owner_user,_=owner(db)
+        participant,_=owner(db,'fan@example.com')
+        pet=api.create_pet(PetInput(name='豆包',species='cat'),owner_user,db)
+        work=Work(pet_id=pet['id'],title='豆包的春日穿搭');db.add(work);db.flush()
+        media=WorkMedia(work_id=work.id,path='challenge-fixture.png');db.add(media);db.commit()
+        now=datetime.utcnow()
+        challenge=api.create_challenge(ChallengeInput(title='春日穿搭挑战',description='晒出宠物春日造型',rules='每人一份作品',starts_at=(now-timedelta(hours=1)).isoformat(),ends_at=(now+timedelta(days=1)).isoformat()),owner_user,db)
+        assert challenge['status']=='draft'
+        api.set_challenge_status(challenge['id'],'active',owner_user,db)
+        entry=api.challenge_entry(challenge['id'],ChallengeEntryInput(pet_id=pet['id'],work_id=work.id,caption='豆包的春日造型'),owner_user,db)
+        assert entry['pet_name']=='豆包'
+        with pytest.raises(HTTPException) as self_vote:
+            api.challenge_vote(challenge['id'],ChallengeVoteInput(entry_id=entry['id']),owner_user,db)
+        assert self_vote.value.status_code==403
+        with pytest.raises(HTTPException) as duplicate_entry:
+            api.challenge_entry(challenge['id'],ChallengeEntryInput(pet_id=pet['id'],work_id=work.id),owner_user,db)
+        assert duplicate_entry.value.status_code==409
+        vote=api.challenge_vote(challenge['id'],ChallengeVoteInput(entry_id=entry['id']),participant,db)
+        assert vote['success'] is True
+        with pytest.raises(HTTPException) as duplicate_vote:
+            api.challenge_vote(challenge['id'],ChallengeVoteInput(entry_id=entry['id']),participant,db)
+        assert duplicate_vote.value.status_code==409
+        detail=api.challenge_detail(challenge['id'],participant,db)
+        assert detail['entries'][0]['votes']==1
+        api.set_challenge_status(challenge['id'],'closed',owner_user,db)
+        awarded=api.assign_award(challenge['id'],ChallengeAwardInput(entry_id=entry['id'],award_label='人气作品'),owner_user,db)
+        assert awarded['award_label']=='人气作品'
+        result=api.publish_challenge_results(challenge['id'],owner_user,db)
+        assert result['status']=='results_published'
+        with pytest.raises(HTTPException) as locked:
+            api.challenge_vote(challenge['id'],ChallengeVoteInput(entry_id=entry['id']),owner_user,db)
+        assert locked.value.status_code==409
