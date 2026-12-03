@@ -85,3 +85,30 @@ class Audit(Row, Base):
     __tablename__='audit_logs'
     user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
     action=Column(String(80), nullable=False)
+
+class Challenge(Row, Base):
+    __tablename__='challenges'
+    title=Column(String(100), nullable=False)
+    description=Column(Text, nullable=False, default='')
+    rules=Column(Text, nullable=False, default='')
+    starts_at=Column(String(40), nullable=False)
+    ends_at=Column(String(40), nullable=False)
+    status=Column(String(24), nullable=False, default='draft', index=True)
+    created_by=Column(ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+
+class ChallengeEntry(Row, Base):
+    __tablename__='challenge_entries'
+    challenge_id=Column(ForeignKey('challenges.id', ondelete='CASCADE'), nullable=False, index=True)
+    user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    pet_id=Column(ForeignKey('pets.id', ondelete='CASCADE'), nullable=False, index=True)
+    work_id=Column(ForeignKey('works.id', ondelete='CASCADE'), nullable=False, unique=True)
+    caption=Column(String(500), nullable=False, default='')
+    award_label=Column(String(80), nullable=False, default='')
+    __table_args__=(UniqueConstraint('challenge_id','user_id'),)
+
+class ChallengeVote(Row, Base):
+    __tablename__='challenge_votes'
+    challenge_id=Column(ForeignKey('challenges.id', ondelete='CASCADE'), nullable=False, index=True)
+    entry_id=Column(ForeignKey('challenge_entries.id', ondelete='CASCADE'), nullable=False, index=True)
+    user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    __table_args__=(UniqueConstraint('challenge_id','user_id'),)
