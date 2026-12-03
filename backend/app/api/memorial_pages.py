@@ -20,13 +20,14 @@ def _now():
 def _iso(value):
     return value.isoformat() if value else None
 
-def _page_view(db,page):
+def _page_view(db,page,include_private=False):
     counts={kind:db.query(MemorialInteraction).filter_by(page_id=page.id,kind=kind).count() for kind in ('flower','light')}
-    return {'id':page.id,'pet_id':page.pet_id,'pet_name':page.pet_name,'pet_species':page.pet_species,
+    payload={'id':page.id,'pet_id':page.pet_id,'pet_name':page.pet_name,'pet_species':page.pet_species,
         'pet_birthday':page.pet_birthday,'memorial_text':page.memorial_text,'visibility':page.visibility,
-        'share_token':page.share_token,'share_url':'/memorials/share/'+page.share_token,
         'generated_at':_iso(page.generated_at),'preserved_after_pet_delete':page.preserved_after_pet_delete,
         'timeline':[dict(item,asset_url='/api/memorial-pages/'+page.id+'/assets/'+item['asset']+('?token='+page.share_token if page.visibility=='link' else '')) if item.get('asset') else item for item in json.loads(page.timeline_json or '[]')],'flowers':counts['flower'],'lights':counts['light']}
+    if include_private:payload.update({'share_token':page.share_token,'share_url':'/memorials/share/'+page.share_token})
+    return payload
 
 class MemorialEdit(BaseModel):
     memorial_text:str|None=Field(default=None,max_length=5000)
@@ -94,7 +95,7 @@ def get_own_memorial(pet_id:str,user=Depends(current_user),db:Session=Depends(db
     page=db.query(MemorialPage).filter_by(pet_id=pet.id,owner_user_id=user.id).first()
     if not page:raise HTTPException(404,'尚未生成纪念页')
     _snapshot(db,pet,page);db.commit()
-    return _page_view(db,page)
+    return _page_view(db,page,include_private=True)
 
 @router.patch('/memorial-pages/{page_id}')
 def edit_memorial(page_id:str,data:MemorialEdit,user=Depends(current_user),db:Session=Depends(db_session)):
@@ -103,7 +104,7 @@ def edit_memorial(page_id:str,data:MemorialEdit,user=Depends(current_user),db:Se
     if data.memorial_text is not None:page.memorial_text=data.memorial_text.strip()
     if data.visibility is not None:page.visibility=data.visibility
     audit(db,user,'memorial_page.update:'+page.id);db.commit();db.refresh(page)
-    return _page_view(db,page)
+    return _page_view(db,page,include_private=True)
 
 @router.post('/memorial-pages/{page_id}/refresh')
 def refresh_memorial(page_id:str,user=Depends(current_user),db:Session=Depends(db_session)):
@@ -111,7 +112,7 @@ def refresh_memorial(page_id:str,user=Depends(current_user),db:Session=Depends(d
     if not page:raise HTTPException(404,'纪念页不存在')
     if page.pet_id:
         pet=pet_owned(db,page.pet_id,user);_snapshot(db,pet,page);db.commit()
-    return _page_view(db,page)
+    return _page_view(db,page,include_private=True)
 
 def _public_page(page_id,db,token=None,request=None):
     page=db.get(MemorialPage,page_id)
