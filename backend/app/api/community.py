@@ -106,6 +106,8 @@ def challenge_entry(challenge_id:str,data:ChallengeEntryInput,user:User=Depends(
     window_end=event.signup_ends_at if event and event.signup_ends_at else _parse(challenge.ends_at)
     if now<window_start or now>window_end:raise HTTPException(409,'当前不在作品征集时间内')
     pet=pet_owned(db,data.pet_id,user)
+    if challenge.kind=='pageant' and challenge.pageant_group!='mixed' and pet.species!=challenge.pageant_group:
+        raise HTTPException(422,'所选宠物不符合本场选美分组')
     work=db.get(Work,data.work_id)
     if not work or work.pet_id!=pet.id:raise HTTPException(404,'作品不存在或不属于这只宠物')
     if not db.query(WorkMedia).filter_by(work_id=work.id).first():raise HTTPException(422,'作品必须包含至少一张图片')
