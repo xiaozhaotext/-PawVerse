@@ -15,7 +15,7 @@ watch(()=>session.user,async user=>{if(!user){isAdmin.value=false;return}try{con
    <RouterLink to="/pets"><span class="nav-icon">♡</span>我的宠物</RouterLink>
    <RouterLink to="/challenges"><span class="nav-icon">✿</span>活动挑战</RouterLink>
    <RouterLink to="/profile"><span class="nav-icon">◉</span>个人中心</RouterLink>
-   <RouterLink v-if="isAdmin" to="/admin"><span class="nav-icon">✧</span>平台管理</RouterLink>
+   <RouterLink v-if="session.user" to="/admin"><span class="nav-icon">✧</span>{{isAdmin?'平台管理':'初始化管理后台'}}</RouterLink>
   </nav>
   <div class="sidebar-note"><div class="sidebar-note-icon">♡</div><strong>陪它走过一生</strong><p>从一个名字，到一个只属于它的宇宙。</p><span class="sidebar-spark">✦</span></div>
   <div class="account"><span class="account-avatar">{{(session.user?.name||'P').slice(0,1)}}</span><span>{{session.user?.name||'欢迎来到爪宇宙'}}<small>{{session.user?.email||'PETVERSE · 早期体验版'}}</small></span></div>
