@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import {computed,onMounted,ref} from 'vue'
+import {api} from '../api/client.mjs'
+const tab=ref('overview'),loading=ref(false),error=ref(''),success=ref('')
+const dashboard=ref<any>({}),users=ref<any[]>([]),pets=ref<any[]>([]),logs=ref<any[]>([]),assets=ref<any>({})
+const config=ref<any>({pages:{home:{}},settings:{},features:{},content:{banners:[],announcements:[]}})
+const tabs=[['overview','数据驾驶舱'],['users','用户管理'],['pets','宠物管理'],['pages','页面装修'],['content','内容管理'],['assets','3D资产管理'],['features','功能管理'],['settings','系统设置'],['logs','管理员与日志']]
+const title=computed(()=>tabs.find(x=>x[0]===tab.value)?.[1]||'后台管理')
+async function load(){
+ loading.value=true;error.value=''
+ try {
+  const [me,d,c]=await Promise.all([api('/admin/me'),api('/admin/dashboard'),api('/admin/config')])
+  dashboard.value=d;config.value=c
+  if(tab.value==='users')users.value=await api('/admin/users')
+  if(tab.value==='pets')pets.value=await api('/admin/pets')
+  if(tab.value==='assets')assets.value=await api('/admin/assets')
+  if(tab.value==='logs')logs.value=await api('/admin/logs')
+ } catch(e:any){error.value=e.message||'加载失败'} finally{loading.value=false}
+}
+async function save(section:string){try{await api('/admin/config/'+section,{method:'PUT',body:JSON.stringify({value:config.value[section]})});success.value='已保存';setTimeout(()=>success.value='',2500)}catch(e:any){error.value=e.message}}
+async function suspend(u:any){try{await api('/admin/users/'+u.id+'/status',{method:'POST',body:JSON.stringify({suspended:!u.suspended})});u.suspended=!u.suspended;success.value='用户状态已更新'}catch(e:any){error.value=e.message}}
+function select(t:string){tab.value=t;load()}
+onMounted(load)
+</script>
+<template>
+<div class="admin">
+ <aside class="admin-side"><RouterLink to="/dashboard" class="admin-brand">✿ PawVerse<small>平台管理中心</small></RouterLink><div class="admin-caption">CONTROL CENTER</div><button v-for="t in tabs" :key="t[0]" :class="{active:tab===t[0]}" @click="select(t[0])">{{t[1]}}</button><div class="admin-foot">爪宇宙 · 运营控制台<br><small>奶油白 · 浅粉 · 青绿色</small></div></aside>
+ <main class="admin-main"><header class="admin-top"><div><small>PAWVERSE ADMIN</small><h1>{{title}}</h1></div><RouterLink class="admin-link" to="/dashboard">返回用户前端 ↗</RouterLink></header>
+ <p v-if="error" class="admin-error">{{error}}</p><p v-if="success" class="admin-success">{{success}}</p><p v-if="loading">正在加载…</p>
+ <template v-if="tab==='overview'"><div class="admin-grid"><article v-for="x in [['注册用户',dashboard.users],['宠物档案',dashboard.pets],['作品数量',dashboard.works],['3D任务',dashboard.jobs],['服装资产',dashboard.outfits],['已启用功能',dashboard.features_enabled]]" :key="x[0]" class="admin-card"><small>{{x[0]}}</small><strong>{{x[1]??'—'}}</strong></article></div><section class="admin-panel"><h2>平台管理入口</h2><p>这里的统计来自当前数据库。页面配置、功能开关和公告保存在本地管理配置文件中。</p></section></template>
+ <template v-else-if="tab==='users'"><section class="admin-panel"><h2>用户管理</h2><table><thead><tr><th>用户</th><th>邮箱</th><th>注册时间</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="u in users" :key="u.id"><td>{{u.name}}</td><td>{{u.email}}</td><td>{{u.created_at}}</td><td>{{u.suspended?'已停用':'正常'}}</td><td><button @click="suspend(u)">{{u.suspended?'恢复':'停用'}}</button></td></tr></tbody></table></section></template>
+ <template v-else-if="tab==='pets'"><section class="admin-panel"><h2>宠物档案</h2><table><thead><tr><th>名称</th><th>类型</th><th>毛色</th><th>所属用户</th><th>创建时间</th></tr></thead><tbody><tr v-for="p in pets" :key="p.id"><td>{{p.name}}</td><td>{{p.species}}</td><td>{{p.color}}</td><td>{{p.owner}}</td><td>{{p.created_at}}</td></tr></tbody></table></section></template>
+ <template v-else-if="tab==='pages'"><section class="admin-panel"><h2>首页可视化装修</h2><label>首页主标题<input v-model="config.pages.home.title"></label><label>首页副标题<textarea v-model="config.pages.home.subtitle"/></label><label>Hero图片地址<input v-model="config.pages.home.hero_image" placeholder="图片URL"/></label><label class="check"><input type="checkbox" v-model="config.pages.home.published"> 发布首页配置</label><button @click="save('pages')">保存首页配置</button><p class="hint">保存后配置进入服务端持久化；现有首页前端接入动态渲染将在后续页面适配中完成。</p></section></template>
+ <template v-else-if="tab==='content'"><section class="admin-panel"><h2>公告管理</h2><label>公告标题<input v-model="config.content.announcement_title" placeholder="公告标题"/></label><label>公告内容<textarea v-model="config.content.announcement_body"/></label><button @click="save('content')">保存公告</button></section></template>
+ <template v-else-if="tab==='assets'"><section class="admin-panel"><h2>3D资产概览</h2><p v-for="o in assets.outfits" :key="o.id">{{o.name}} · {{o.color}}</p><p>预制模型：{{assets.preset_models?.join('、')}}</p><p class="hint">{{assets.note}}</p></section></template>
+ <template v-else-if="tab==='features'"><section class="admin-panel"><h2>前端功能开关</h2><label v-for="(v,k) in config.features" :key="k" class="check"><input type="checkbox" v-model="config.features[k]">{{k}}</label><button @click="save('features')">保存功能开关</button><p class="hint">当前保存配置；前端路由和业务入口需要逐模块读取开关后才会实际隐藏或开放。</p></section></template>
+ <template v-else-if="tab==='settings'"><section class="admin-panel"><h2>站点设置</h2><label>网站名称<input v-model="config.settings.site_name"></label><label>品牌主张<input v-model="config.settings.tagline"></label><label>Logo地址<input v-model="config.settings.logo_url"></label><label>公告栏文字<input v-model="config.settings.announcement"></label><label>客服信息<input v-model="config.settings.customer_service"></label><button @click="save('settings')">保存站点设置</button></section></template>
+ <template v-else><section class="admin-panel"><h2>管理员操作日志（最近100条）</h2><table><thead><tr><th>操作</th><th>操作者ID</th><th>时间</th></tr></thead><tbody><tr v-for="l in logs" :key="l.id"><td>{{l.action}}</td><td>{{l.user_id}}</td><td>{{l.created_at}}</td></tr></tbody></table><p>管理员通过环境变量 PAW_ADMIN_EMAILS 授权，不使用前端隐藏按钮代替权限控制。</p></section></template>
+ </main>
+</div>
+</template>
+<style scoped>
+.admin{display:grid;grid-template-columns:245px minmax(0,1fr);min-height:calc(100vh - 30px);margin:-40px -48px -48px;background:#fcf8f7;color:#51414a}.admin-side{position:sticky;top:0;height:100vh;background:#fffafb;border-right:1px solid #efdee5;padding:28px 18px;display:flex;flex-direction:column;gap:8px}.admin-brand{font-size:22px;font-weight:750;color:#bd7892;margin-bottom:24px}.admin-brand small{display:block;font-size:11px;color:#98858e;font-weight:400}.admin-caption{font-size:10px;letter-spacing:2px;color:#a98f9a;padding:12px}.admin-side button{background:transparent;color:#786872;border:0;justify-content:flex-start;text-align:left;min-height:42px;padding:10px 14px}.admin-side button.active,.admin-side button:hover{background:#f7e8ee;color:#a65778;transform:none}.admin-foot{margin-top:auto;border-top:1px solid #efdee5;padding:18px 8px;font-size:12px;line-height:2}.admin-main{padding:34px 42px;min-width:0}.admin-top{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #efdee5;padding-bottom:20px;margin-bottom:28px}.admin-top small{letter-spacing:2px;color:#b67a91}.admin-top h1{font-size:28px;margin:5px 0}.admin-link{color:#55927b}.admin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.admin-card,.admin-panel{background:white;border:1px solid #efdee5;border-radius:20px;padding:22px;box-shadow:0 8px 28px #6e344008}.admin-card small{display:block;color:#98858e}.admin-card strong{display:block;font-size:30px;color:#5e9b82;margin-top:10px}.admin-panel{margin-top:20px;overflow:auto}.admin-panel h2{font-size:20px}.admin-panel label{display:grid;gap:7px;max-width:720px}.admin-panel .check{display:flex;align-items:center;gap:10px}.admin-panel .check input{width:auto}.admin-panel input,.admin-panel textarea{border:1px solid #eadce2;border-radius:10px;padding:11px}.admin-panel button{background:#c67f99}.admin-panel table{width:100%;border-collapse:collapse;font-size:13px}.admin-panel th,.admin-panel td{text-align:left;padding:12px;border-bottom:1px solid #f1e7eb;white-space:nowrap}.admin-panel th{color:#907d87}.hint{font-size:12px;color:#9a8791;margin-top:16px}.admin-error,.admin-success{padding:12px 16px;border-radius:12px;background:#fff0f1;color:#a64d60}.admin-success{background:#eaf4ee;color:#4e896d}@media(max-width:850px){.admin{grid-template-columns:1fr;margin:-25px -20px -30px}.admin-side{position:relative;height:auto;display:flex;flex-direction:row;overflow:auto;align-items:center}.admin-brand,.admin-caption,.admin-foot{display:none}.admin-side button{white-space:nowrap}.admin-main{padding:22px 18px}.admin-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
