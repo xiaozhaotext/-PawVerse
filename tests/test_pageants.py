@@ -94,16 +94,6 @@ def test_pageant_full_online_lifecycle_and_pet_honor_archive(client):
         for target in ('ongoing','voting'):
             advanced=admin_client.post(f"/api/admin/events/{pageant['event_id']}/transition",json={'to_status':target,'note':'P3 流程测试'})
             assert advanced.status_code==200,advanced.text
-        award_before=admin_client.post(f'/api/admin/challenges/{pageant_id}/awards',json={
-            'entry_id':entry_id,'award_label':'春日人气萌宠'
-        })
-        assert award_before.status_code==200,award_before.text
-        not_public=client.get(f'/api/pageants/{pageant_id}')
-        assert not_public.status_code==200
-        assert not_public.json()['entries'][0]['award_label']==''
-        with Session() as db:
-            assert db.query(EventAward).filter_by(challenge_entry_id=entry_id).count()==0
-            assert db.query(Growth).filter_by(pet_id=pet_id,title='获得活动荣誉').count()==0
     finally:
         app.dependency_overrides.pop(admin,None)
 
@@ -120,6 +110,14 @@ def test_pageant_full_online_lifecycle_and_pet_honor_archive(client):
     try:
         ended=admin_client.post(f"/api/admin/events/{pageant['event_id']}/transition",json={'to_status':'ended','note':'投票结束'})
         assert ended.status_code==200,ended.text
+        award_before=admin_client.post(f'/api/admin/challenges/{pageant_id}/awards',json={'entry_id':entry_id,'award_label':'春日人气萌宠'})
+        assert award_before.status_code==200,award_before.text
+        not_public=client.get(f'/api/pageants/{pageant_id}')
+        assert not_public.status_code==200
+        assert not_public.json()['entries'][0]['award_label']==''
+        with Session() as db:
+            assert db.query(EventAward).filter_by(challenge_entry_id=entry_id).count()==0
+            assert db.query(Growth).filter_by(pet_id=pet_id,title='获得活动荣誉').count()==0
         score=admin_client.post(f'/api/admin/pageants/{pageant_id}/scores',json={'entry_id':entry_id,'score':90,'comment':'毛色与气质表现'})
         assert score.status_code==200,score.text
         ranked=admin_client.get(f'/api/pageants/{pageant_id}').json()['entries'][0]
