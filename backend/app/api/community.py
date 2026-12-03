@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException, Request
 from .deps import *
 from .admin import admin
 from ..security import digest, is_user_suspended
-from ..models import Event, EventTemplate, EventStage, ChallengeAssist, EventAward, WorkEventTag
+from ..models import Event, EventTemplate, EventStage, ChallengeAssist, EventAward, WorkEventTag, PageantJudgeScore
 
 def _now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
@@ -54,7 +54,34 @@ def _challenge_view(db, challenge, user=None, public=False):
     mine=db.query(ChallengeEntry).filter_by(challenge_id=challenge.id,user_id=user.id).first() if user else None
     my_vote=db.query(ChallengeVote).filter_by(challenge_id=challenge.id,user_id=user.id).first() if user else None
     event=_event_for_challenge(db,challenge)
-    return {**view(challenge),'event_id':event.id if event else None,'lifecycle_status':event.status if event else challenge.status,'entry_count':len(entries),'vote_count':sum(votes.values()),'my_entry_id':mine.id if mine else None,'my_vote_entry_id':my_vote.entry_id if my_vote else None,'entries':[{**_entry_view(db,e,votes,public=public),'is_mine':bool(user and e.user_id==user.id)} for e in sorted(entries,key=lambda x:(-votes.get(x.id,0),x.created_at))]}
+    is_pageant=challenge.kind=='pageant'
+    grouped={}
+    for entry in entries:
+        pet=db.get(Pet,entry.pet_id)
+        group=pet.species if pet and pet.species in ('cat','dog') else 'unknown'
+        grouped.setdefault(group,[]).append(entry)
+    entry_rows=[]
+    for group,group_entries in grouped.items():
+        max_votes=max([votes.get(e.id,0) for e in group_entries]+[1])
+        scored=[]
+        for entry in group_entries:
+            judge_rows=db.query(PageantJudgeScore).filter_by(entry_id=entry.id,challenge_id=challenge.id).all() if is_pageant else []
+            judge_avg=sum(x.score for x in judge_rows)/len(judge_rows) if judge_rows else 0.0
+            vote_score=(votes.get(entry.id,0)/max_votes)*100
+            weighted=(judge_avg*challenge.jury_weight/100)+(vote_score*challenge.public_vote_weight/100) if is_pageant else float(votes.get(entry.id,0))
+            scored.append((entry,judge_avg,vote_score,weighted,len(judge_rows)))
+        scored.sort(key=lambda x:(-x[3],-votes.get(x[0].id,0),x[0].created_at))
+        for rank,(entry,judge_avg,vote_score,weighted,judge_count) in enumerate(scored,1):
+            entry_rows.append({**_entry_view(db,entry,votes,public=public),'is_mine':bool(user and entry.user_id==user.id),
+                'pageant_group':group,'judge_average':round(judge_avg,2),'judge_count':judge_count,
+                'public_vote_score':round(vote_score,2),'weighted_score':round(weighted,2),
+                'group_rank':rank if is_pageant else None})
+    entry_rows.sort(key=lambda x:(x.get('pageant_group',''),x.get('group_rank') or 999))
+    return {**view(challenge),'event_id':event.id if event else None,'lifecycle_status':event.status if event else challenge.status,
+        'entry_count':len(entries),'vote_count':sum(votes.values()),'my_entry_id':mine.id if mine else None,
+        'my_vote_entry_id':my_vote.entry_id if my_vote else None,
+        'score_formula':f'评委平均分 × {challenge.jury_weight}% + 组内大众票归一分 × {challenge.public_vote_weight}%' if is_pageant else None,
+        'entries':entry_rows}
 
 @router.get('/challenges')
 def challenges(request:Request,db:Session=Depends(db_session)):
@@ -226,6 +253,24 @@ def set_challenge_status(challenge_id:str,status:str,user=Depends(admin),db:Sess
         row.status='active' if status=='active' else 'closed'
     audit(db,user,'challenge.status:'+challenge_id+':'+status);db.commit()
     return _challenge_view(db,row)
+
+@router.post('/admin/pageants/{pageant_id}/scores')
+def score_pageant_entry(pageant_id:str,data:PageantScoreInput,user=Depends(admin),db:Session=Depends(db_session)):
+    challenge=db.get(Challenge,pageant_id)
+    if not challenge or challenge.kind!='pageant':raise HTTPException(404,'选美活动不存在')
+    if challenge.status=='results_published':raise HTTPException(409,'结果已公布，评分已锁定')
+    entry=db.get(ChallengeEntry,data.entry_id)
+    if not entry or entry.challenge_id!=challenge.id:raise HTTPException(404,'参赛作品不存在')
+    pet=db.get(Pet,entry.pet_id)
+    if challenge.pageant_group!='mixed' and pet.species!=challenge.pageant_group:
+        raise HTTPException(409,'该宠物不属于本场选美分组')
+    row=db.query(PageantJudgeScore).filter_by(entry_id=entry.id,judge_user_id=user.id).first()
+    if row:
+        row.score=data.score;row.comment=data.comment
+    else:
+        db.add(PageantJudgeScore(challenge_id=challenge.id,entry_id=entry.id,judge_user_id=user.id,score=data.score,comment=data.comment))
+    audit(db,user,'pageant.score:'+entry.id);db.commit()
+    return {'entry_id':entry.id,'score':data.score,'judge_user_id':user.id}
 
 @router.post('/admin/challenges/{challenge_id}/awards')
 def assign_award(challenge_id:str,data:ChallengeAwardInput,user=Depends(admin),db:Session=Depends(db_session)):
