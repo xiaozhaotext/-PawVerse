@@ -120,6 +120,13 @@ def test_pageant_full_online_lifecycle_and_pet_honor_archive(client):
     try:
         ended=admin_client.post(f"/api/admin/events/{pageant['event_id']}/transition",json={'to_status':'ended','note':'投票结束'})
         assert ended.status_code==200,ended.text
+        score=admin_client.post(f'/api/admin/pageants/{pageant_id}/scores',json={'entry_id':entry_id,'score':90,'comment':'毛色与气质表现'})
+        assert score.status_code==200,score.text
+        ranked=admin_client.get(f'/api/pageants/{pageant_id}').json()['entries'][0]
+        assert ranked['judge_average']==90
+        assert ranked['public_vote_score']==100
+        assert ranked['weighted_score']==93
+        assert ranked['group_rank']==1
         published=admin_client.post(f'/api/admin/challenges/{pageant_id}/publish-results')
         assert published.status_code==200,published.text
         assert published.json()['lifecycle_status']=='results_published'
