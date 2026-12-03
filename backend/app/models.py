@@ -13,6 +13,7 @@ class User(Row, Base):
     email=Column(String(254), unique=True, nullable=False)
     name=Column(String(80), nullable=False)
     password_hash=Column(String(256), nullable=False)
+    role=Column(String(24), nullable=False, default='user', server_default='user')
 class UserSession(Row, Base):
     __tablename__='user_sessions'
     user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
