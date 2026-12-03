@@ -8,6 +8,7 @@ from ..models import User, Pet, Work, Job, Outfit, Audit
 from ..security import current_user
 
 router = APIRouter(prefix='/api/admin', tags=['admin'])
+public_router = APIRouter(prefix='/api', tags=['public-config'])
 CONFIG = STORAGE / 'admin-console.json'
 DEFAULT = {
   'pages': {'home': {'title':'它的每一面，都值得被珍藏。','subtitle':'给现实里的小伙伴，一个数字世界的家。','hero_image':'','sections':['identity','companionship','memories'],'published':True}},
@@ -40,7 +41,7 @@ class ContentInput(BaseModel):
     image_url: str = Field(default='',max_length=1000)
     enabled: bool = True
 
-@router.get('/../site-config', include_in_schema=False)
+@public_router.get('/site-config', include_in_schema=False)
 def public_site_config():
     cfg=load_config()
     return {'pages':cfg['pages'],'settings':cfg['settings'],'features':cfg['features'],'content':cfg['content']}
