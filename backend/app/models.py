@@ -91,6 +91,7 @@ class Audit(Row, Base):
 
 class Challenge(Row, Base):
     __tablename__='challenges'
+    kind=Column(String(24),nullable=False,default='community',server_default='community',index=True)
     title=Column(String(100), nullable=False)
     description=Column(Text, nullable=False, default='')
     rules=Column(Text, nullable=False, default='')
