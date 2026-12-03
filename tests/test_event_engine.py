@@ -68,3 +68,78 @@ def test_unpublished_award_change_replaces_timeline_projection(client):
             assert len(growth)==1 and '最佳创意奖' in growth[0].content and '人气奖' not in growth[0].content
     finally:
         app.dependency_overrides.pop(admin,None)
+
+def test_event_lifecycle_rejects_skipped_transitions(client):
+    user=_admin_user(client)
+    from app.main import app
+    app.dependency_overrides[admin]=lambda:user
+    try:
+        template=client.post('/api/admin/event-templates',json={'name':'状态机模板','duration_days':14})
+        assert template.status_code==201,template.text
+        from datetime import datetime,timezone,timedelta
+        starts=(datetime.now(timezone.utc)+timedelta(days=1)).isoformat()
+        event=client.post('/api/admin/events',json={'template_id':template.json()['id'],'title':'状态机活动','starts_at':starts})
+        assert event.status_code==201,event.text
+        eid=event.json()['id']
+        assert event.json()['status']=='draft'
+        assert client.post(f'/api/admin/events/{eid}/transition',json={'to_status':'voting'}).status_code==409
+        for state in ('signup_open','ongoing','voting','ended','results_published'):
+            response=client.post(f'/api/admin/events/{eid}/transition',json={'to_status':state})
+            assert response.status_code==200,response.text
+            assert response.json()['status']==state
+        assert len(response.json()['transition_history'])==5
+        assert client.post(f'/api/admin/events/{eid}/transition',json={'to_status':'ended'}).status_code==409
+    finally:
+        app.dependency_overrides.pop(admin,None)
+
+
+def test_challenge_migrates_to_event_and_public_assist_is_exposure_only(client):
+    user=_admin_user(client)
+    from app.main import app
+    from app.models import Pet,Work,WorkMedia,Event
+    from datetime import datetime,timezone,timedelta
+    app.dependency_overrides[admin]=lambda:user
+    try:
+        start=(datetime.now(timezone.utc)-timedelta(hours=1)).isoformat()
+        end=(datetime.now(timezone.utc)+timedelta(days=2)).isoformat()
+        challenge=client.post('/api/admin/challenges',json={'title':'穿搭挑战迁移验收','description':'公开分享','rules':'每人一票','starts_at':start,'ends_at':end})
+        assert challenge.status_code==201,challenge.text
+        cid=challenge.json()['id']
+        with Session() as db:
+            event=db.query(Event).filter_by(legacy_challenge_id=cid).one()
+            eid=event.id
+            assert db.query(EventStage).filter_by(event_id=eid).count()==4
+        assert client.post(f'/api/admin/events/{eid}/transition',json={'to_status':'signup_open'}).status_code==200
+        with Session() as db:
+            pet=Pet(user_id=user.id,name='团子',species='cat');db.add(pet);db.flush()
+            work=Work(pet_id=pet.id,title='参赛作品');db.add(work);db.flush()
+            db.add(WorkMedia(work_id=work.id,path='fixture.png'));db.commit()
+            pet_id,work_id=pet.id,work.id
+        entry=client.post(f'/api/challenges/{cid}/entries',json={'pet_id':pet_id,'work_id':work_id,'caption':'春日穿搭'})
+        assert entry.status_code==201,entry.text
+        entry_id=entry.json()['id']
+        public=TestClient(app)
+        listing=public.get('/api/challenges')
+        detail=public.get(f'/api/challenges/{cid}')
+        assert listing.status_code==200 and detail.status_code==200
+        assert detail.json()['entries'][0]['id']==entry_id
+        before=detail.json()['vote_count']
+        assist=public.post(f'/api/challenges/{cid}/entries/{entry_id}/assist',headers={'X-Device-ID':'friend-device-0001'})
+        assert assist.status_code==201 and assist.json()['effect']=='exposure_only'
+        after=public.get(f'/api/challenges/{cid}').json()
+        assert after['vote_count']==before
+        assert after['entries'][0]['exposures']==1
+        for state in ('ongoing','voting'):
+            assert client.post(f'/api/admin/events/{eid}/transition',json={'to_status':state}).status_code==200
+        voter=TestClient(app)
+        register(voter,'voter@example.com')
+        vote=voter.post(f'/api/challenges/{cid}/votes',json={'entry_id':entry_id},headers={'X-Device-ID':'voter-device-0001'})
+        assert vote.status_code==201,vote.text
+        duplicate_device=TestClient(app)
+        register(duplicate_device,'voter2@example.com')
+        duplicate=duplicate_device.post(f'/api/challenges/{cid}/votes',json={'entry_id':entry_id},headers={'X-Device-ID':'voter-device-0001'})
+        assert duplicate.status_code==409
+        own=client.post(f'/api/challenges/{cid}/votes',json={'entry_id':entry_id},headers={'X-Device-ID':'owner-device-0001'})
+        assert own.status_code==403
+    finally:
+        app.dependency_overrides.pop(admin,None)
