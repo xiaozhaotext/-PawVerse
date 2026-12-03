@@ -98,4 +98,8 @@ def downgrade():
     op.drop_index('uq_challenge_vote_device',table_name='challenge_votes');op.drop_index('ix_challenge_votes_device_hash',table_name='challenge_votes');op.drop_column('challenge_votes','device_hash')
     for name in ('voting_ends_at','voting_starts_at','signup_ends_at','signup_starts_at'):
         op.drop_column('events',name)
-    op.drop_index('ix_events_legacy_challenge_id',table_name='events');op.drop_column('events','legacy_challenge_id')
+    op.drop_index('ix_events_legacy_challenge_id',table_name='events')
+    # SQLite cannot drop a column while its named foreign-key constraint remains.
+    with op.batch_alter_table('events') as batch:
+        batch.drop_constraint('fk_events_legacy_challenge_id',type_='foreignkey')
+        batch.drop_column('legacy_challenge_id')
