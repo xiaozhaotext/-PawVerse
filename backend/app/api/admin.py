@@ -2,14 +2,15 @@ import json, os
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func
 from ..core import db_session, STORAGE
-from ..models import User, Pet, Work, Job, Outfit, Audit
+from ..models import User, UserSession, Pet, Work, Job, Outfit, Audit
 from ..security import current_user as authenticated_user
 import hmac
 from ..security import current_user
 
-router = APIRouter(prefix='/api/admin', tags=['admin'])
+router = APIRouter(prefix='/admin', tags=['admin'])
 public_router = APIRouter(prefix='/api', tags=['public-config'])
 CONFIG = STORAGE / 'admin-console.json'
 DEFAULT = {
@@ -55,7 +56,11 @@ def claim_admin(body:AdminClaimInput, db:Session=Depends(db_session), user=Depen
         raise HTTPException(409,'平台管理员已经初始化')
     user.role='super_admin'
     db.add(Audit(user_id=user.id,action='bootstrap_first_super_admin'))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409,'平台管理员已经初始化')
     try: setup_file.unlink()
     except OSError: pass
     return {'success':True,'role':user.role,'message':'管理员初始化成功，请重新进入管理后台。'}
@@ -84,17 +89,25 @@ def dashboard(db:Session=Depends(db_session), user=Depends(admin)):
 @router.get('/users')
 def users(db:Session=Depends(db_session), user=Depends(admin)):
     cfg=load_config(); suspended=set(cfg.get('suspended_users',[]))
-    return [{'id':u.id,'name':u.name,'email':u.email,'created_at':u.created_at.isoformat(),'suspended':u.email.lower() in suspended} for u in db.query(User).order_by(User.created_at.desc()).limit(500).all()]
+    return [{'id':u.id,'name':u.name,'email':u.email,'created_at':u.created_at.isoformat(),'suspended':(not u.is_active) or u.email.lower() in suspended,'role':u.role} for u in db.query(User).order_by(User.created_at.desc()).limit(500).all()]
 @router.post('/users/{user_id}/status')
 def user_status(user_id:str, body:StatusInput, db:Session=Depends(db_session), actor=Depends(admin)):
     target=db.get(User,user_id)
     if not target: raise HTTPException(404,'用户不存在')
-    cfg=load_config(); items={x.lower() for x in cfg.get('suspended_users',[])}
-    if body.suspended: items.add(target.email.lower())
-    else: items.discard(target.email.lower())
-    cfg['suspended_users']=sorted(items); save_config(cfg)
-    db.add(Audit(user_id=actor.id,action=('suspend_user:' if body.suspended else 'restore_user:')+target.id)); db.commit()
-    return {'success':True,'suspended':body.suspended}
+    if target.id==actor.id and body.suspended:
+        raise HTTPException(409,'不能停用当前登录的管理员账号')
+    if target.role=='super_admin' and body.suspended:
+        raise HTTPException(409,'不能通过普通用户停用操作停用平台最高管理员')
+    allowed={x.strip().lower() for x in os.getenv('PAW_ADMIN_EMAILS','').split(',') if x.strip()}
+    if target.email.lower() in allowed and body.suspended:
+        raise HTTPException(409,'不能停用配置白名单中的平台管理员')
+    target.is_active=not body.suspended
+    if body.suspended:
+        db.query(UserSession).filter_by(user_id=target.id).delete(synchronize_session=False)
+    db.add(Audit(user_id=actor.id,action=('suspend_user:' if body.suspended else 'restore_user:')+target.id))
+    db.commit()
+    return {'success':True,'suspended':body.suspended,'sessions_revoked':body.suspended}
+
 @router.get('/pets')
 def pets(db:Session=Depends(db_session), user=Depends(admin)):
     rows=db.query(Pet,User).join(User,Pet.user_id==User.id).order_by(Pet.created_at.desc()).limit(500).all()
