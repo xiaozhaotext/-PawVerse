@@ -34,11 +34,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Browser acceptance
         run: |
-          python -m playwright install chromium
-          python -m alembic -c backend/alembic.ini upgrade head
           $env:PAW_STORAGE = "$env:RUNNER_TEMP/PawVerse/storage"
           New-Item -ItemType Directory -Force (Split-Path $env:PAW_STORAGE) | Out-Null
           Set-Content -Path (Join-Path (Split-Path $env:PAW_STORAGE) 'admin-setup.txt') -Value 'ci-first-admin-bootstrap-secret-1234567890' -NoNewline
+          python -m playwright install chromium
+          python -m alembic -c backend/alembic.ini upgrade head
           $server = Start-Process python -ArgumentList '-m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8766' -PassThru -WindowStyle Hidden
           try {
             $ready = $false
