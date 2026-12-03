@@ -26,7 +26,7 @@ onMounted(load)
 <template>
 <main class="memorial-leads-page">
  <header class="lead-hero"><div class="eyebrow">PAWVERSE · CARE & MEMORY</div><h1>把想了解的事，先轻轻说出来。</h1><p>这里仅登记你主动提交的纪念服务咨询意向。提交不代表预约、购买或授权向第三方共享联系方式。</p></header>
- <div class="lead-boundary"><strong>温柔提醒</strong><span>本阶段只提供意向登记与人工咨询，不提供殡葬服务、墓位预订或数字纪念页创建。无需填写宠物离世信息。</span></div>
+ <div class="lead-boundary"><strong>温柔提醒</strong><span>本阶段只提供意向登记与人工咨询，不提供殡葬服务或墓位预订。数字纪念页可在宠物档案中生成。无需填写宠物离世信息。</span></div>
  <section class="lead-panel">
   <h2>登记咨询意向</h2><p class="muted">带 * 为必填。宠物档案关联为可选项。</p>
   <div class="lead-grid">
