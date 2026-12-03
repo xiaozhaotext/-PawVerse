@@ -102,6 +102,7 @@ def main():
         result_response=page.request.post(BASE+'/api/admin/challenges/'+challenge['id']+'/publish-results')
         assert result_response.status==200,result_response.text()
         assert result_response.json()['status']=='results_published'
+        page.reload();page.get_by_text('人气作品').wait_for()
         page.screenshot(path=str(SHOTS/'05-community-challenge.png'),full_page=True)
         participant_context.close()
 \n        page.set_viewport_size({'width':390,'height':844})
