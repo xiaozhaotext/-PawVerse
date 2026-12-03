@@ -81,7 +81,7 @@ jobs:
       - name: Package Windows application
         shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onedir --name PawVerse --console --paths backend --collect-submodules app --collect-all sqlalchemy --collect-all alembic --collect-all uvicorn --collect-all fastapi --collect-all pydantic --collect-all starlette --collect-all multipart --collect-all PIL --add-data "backend/migrations;backend/migrations" --add-data "backend/alembic.ini;backend/alembic.ini" --add-data "frontend/dist;frontend/dist" --add-data "assets;assets" scripts/desktop_launcher.py
+          python -m PyInstaller --noconfirm --clean --onedir --name PawVerse --console --paths backend --collect-submodules app --collect-all sqlalchemy --collect-all alembic --collect-all uvicorn --collect-all fastapi --collect-all pydantic --collect-all starlette --collect-all multipart --collect-all PIL --add-data "backend;backend" --add-data "frontend/dist;frontend/dist" --add-data "assets;assets" scripts/desktop_launcher.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path "dist/PawVerse/PawVerse.exe")) { throw "PawVerse.exe was not produced" }
           Compress-Archive -Path "dist/PawVerse/*" -DestinationPath "dist/PawVerse-Windows-x64.zip" -Force
@@ -89,16 +89,29 @@ jobs:
         shell: pwsh
         run: |
           $env:LOCALAPPDATA = "$env:RUNNER_TEMP/pawverse-exe-smoke"
-          $proc = Start-Process -FilePath "$PWD/dist/PawVerse/PawVerse.exe" -PassThru -WindowStyle Hidden
+          New-Item -ItemType Directory -Force "$env:LOCALAPPDATA" | Out-Null
+          $stdout = "$env:RUNNER_TEMP/pawverse-exe-stdout.log"
+          $stderr = "$env:RUNNER_TEMP/pawverse-exe-stderr.log"
+          $proc = Start-Process -FilePath "$PWD/dist/PawVerse/PawVerse.exe" -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           try {
             $ready = $false
-            for ($i=0; $i -lt 45; $i++) {
+            for ($i=0; $i -lt 60; $i++) {
+              if ($proc.HasExited) {
+                Get-Content $stdout -ErrorAction SilentlyContinue
+                Get-Content $stderr -ErrorAction SilentlyContinue
+                throw "Packaged EXE exited early with code $($proc.ExitCode)"
+              }
               try {
                 $health = Invoke-RestMethod "http://127.0.0.1:8766/api/health" -TimeoutSec 2
                 if ($health.app -eq "pawverse") { $ready = $true; break }
               } catch { Start-Sleep -Seconds 1 }
             }
-            if (-not $ready) { throw "Packaged EXE failed health check" }
+            if (-not $ready) {
+              Get-Content $stdout -ErrorAction SilentlyContinue
+              Get-Content $stderr -ErrorAction SilentlyContinue
+              Get-Content "$env:LOCALAPPDATA/PawVerse/storage/startup.log" -ErrorAction SilentlyContinue
+              throw "Packaged EXE failed health check"
+            }
           } finally {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           }
