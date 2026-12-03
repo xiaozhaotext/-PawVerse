@@ -17,7 +17,7 @@ with sqlite3.connect(db_path) as db:
 run('upgrade','head')
 with sqlite3.connect(db_path) as db:
     tables=len(db.execute("select name from sqlite_master where type='table'").fetchall())
-    assert tables==36, f'expected 35 business tables + alembic_version, got {tables}'
+    assert tables==42, f'expected 41 business tables + alembic_version, got {tables}'
     assert {'role','is_active'} <= {row[1] for row in db.execute('pragma table_info(users)')}
     assert db.execute("select count(*) from sqlite_master where type='index' and name='uq_users_single_super_admin'").fetchone()[0]==1
     assert not db.execute('pragma foreign_key_check').fetchall()
@@ -29,6 +29,10 @@ with sqlite3.connect(db_path) as db:
     challenge_columns={row[1] for row in db.execute('pragma table_info(challenges)')}
     assert {'kind','pageant_group','jury_weight','public_vote_weight'} <= challenge_columns
     assert db.execute("select count(*) from sqlite_master where type='table' and name='pageant_judge_scores'").fetchone()[0]==1
+    commerce_tables={'commerce_products','commerce_orders','commerce_order_items','commerce_payments','membership_entitlements','commerce_cps_clicks'}
+    actual_commerce={row[0] for row in db.execute("select name from sqlite_master where type='table'")}
+    assert commerce_tables <= actual_commerce
+    assert not db.execute('pragma foreign_key_check').fetchall()
 run('downgrade','0002')
 with sqlite3.connect(db_path) as db:
     assert db.execute("select email from users where id='migration-owner'").fetchone()[0]=='owner@example.com', 'existing account data was lost on P0 downgrade'
