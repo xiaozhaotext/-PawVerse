@@ -1,4 +1,5 @@
 from .deps import *
+from ..models import WorkEventTag
 
 @router.get('/outfits')
 def outfits(user:User=Depends(current_user),db:Session=Depends(db_session)):
@@ -42,7 +43,9 @@ def delete_note(pet_id:str,kind:str,note_id:str,user:User=Depends(current_user),
 @router.get('/pets/{pet_id}/works')
 def works(pet_id:str,user:User=Depends(current_user),db:Session=Depends(db_session)):
     pet_owned(db,pet_id,user)
-    return [dict(view(w),media=[dict(view(m),url='/api/media/works/'+m.id) for m in db.query(WorkMedia).filter_by(work_id=w.id)]) for w in db.query(Work).filter_by(pet_id=pet_id).order_by(Work.created_at.desc())]
+    return [dict(view(w),media=[dict(view(m),url='/api/media/works/'+m.id) for m in db.query(WorkMedia).filter_by(work_id=w.id)],
+                 event_tags=[x.tag for x in db.query(WorkEventTag).filter_by(work_id=w.id).order_by(WorkEventTag.created_at.desc())])
+            for w in db.query(Work).filter_by(pet_id=pet_id).order_by(Work.created_at.desc())]
 
 @router.post('/pets/{pet_id}/works',status_code=201)
 async def add_work(pet_id:str,title:str=Form(...,min_length=1,max_length=120),file:UploadFile=File(...),user:User=Depends(current_user),db:Session=Depends(db_session)):
