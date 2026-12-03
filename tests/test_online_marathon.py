@@ -1,6 +1,7 @@
 from conftest import register
 from fastapi.testclient import TestClient
 from datetime import datetime,timezone,timedelta
+import time
 from app.core import Session
 from app.models import User,Pet,Notification,Growth,MarathonCheckin,MarathonCompletion
 from app.api.admin import admin
@@ -16,7 +17,7 @@ def _dates():
     now=datetime.now(timezone.utc)
     return {
         'signup_starts_at':(now-timedelta(days=1)).isoformat(),
-        'starts_at':(now-timedelta(minutes=1)).isoformat(),
+        'starts_at':(now+timedelta(seconds=2)).isoformat(),
         'ends_at':(now+timedelta(days=2)).isoformat(),
     }
 
@@ -43,6 +44,7 @@ def test_online_marathon_registration_checkin_completion_and_certificate(client)
     duplicate=client.post(f'/api/marathons/{marathon_id}/join',json={'pet_id':pet_id})
     assert duplicate.status_code==409
 
+    time.sleep(2.1)
     app.dependency_overrides[admin]=lambda:admin_user
     try:
         started=client.post(f'/api/admin/marathons/{marathon_id}/start')
