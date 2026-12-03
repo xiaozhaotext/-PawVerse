@@ -63,3 +63,22 @@ class ChallengeVoteInput(BaseModel):
 class ChallengeAwardInput(BaseModel):
     entry_id: str = Field(min_length=1,max_length=36)
     award_label: str = Field(min_length=1,max_length=80)
+
+
+class PasswordChangeInput(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+class PasswordForgotInput(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    @field_validator('email')
+    @classmethod
+    def normalize_email(cls, value):
+        value=value.strip().lower()
+        if '@' not in value or '.' not in value.split('@')[-1]:
+            raise ValueError('请输入有效邮箱')
+        return value
+
+class PasswordResetInput(BaseModel):
+    token: str = Field(min_length=32, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
