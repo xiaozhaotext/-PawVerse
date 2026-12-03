@@ -116,13 +116,18 @@ onMounted(load)
      <button class="admin-primary-button" :disabled="!eventCreate.template_id||!eventCreate.starts_at" @click="createEventInstance">生成活动草稿</button>
     </section>
    </div>
-   <div class="admin-section-heading"><div><h2>活动实例与阶段</h2><p>阶段状态由时间窗自动计算，所有时间按 UTC 存储。</p></div></div>
+   <div class="admin-section-heading"><div><h2>已保存活动模板</h2><p>模板可重复用于创建活动，修改模板不会覆盖已经创建的活动实例。</p></div></div>
+   <section class="admin-surface challenge-admin-item" v-for="t in eventTemplates" :key="t.id">
+    <div class="challenge-admin-heading"><div><h3>{{t.name}}</h3><p>{{t.category}} · {{t.duration_days}} 天 · 水印回流 {{t.watermark_enabled?'已启用':'未启用'}}</p></div><span class="editor-tag">TEMPLATE</span></div>
+    <div class="challenge-admin-entries"><div v-for="stage in JSON.parse(t.stages_json)" :key="stage.key" class="challenge-admin-entry"><strong>{{stage.label}}</strong><span>第 {{stage.start_day+1}} 天 — 第 {{stage.end_day}} 天</span></div></div>
+   </section>
+   <div class="admin-section-heading"><div><h2>活动实例与阶段</h2><p>状态只能按状态机顺序推进：草稿 → 报名中 → 进行中 → 投票中 → 已结束 → 结果已发布。</p></div></div>
    <section v-for="item in eventInstances" :key="item.id" class="admin-surface challenge-admin-item">
     <div class="challenge-admin-heading"><div><h3>{{item.title}}</h3><p>{{item.description}}</p></div><span :class="['challenge-admin-status',item.status]">{{eventStatusLabel[item.status]||item.status}}</span></div>
     <div class="challenge-admin-stats"><span>周期 {{new Date(item.starts_at).toLocaleDateString()}} — {{new Date(item.ends_at).toLocaleDateString()}}</span><span>当前阶段 <strong>{{item.current_stage}}</strong></span><span>状态机 <strong>{{eventStatusLabel[item.status]||item.status}}</strong></span></div>
     <div class="challenge-admin-entries"><div v-for="stage in item.stages" :key="stage.id" class="challenge-admin-entry"><strong>{{stage.label}}</strong><span>{{new Date(stage.starts_at).toLocaleDateString()}} — {{new Date(stage.ends_at).toLocaleDateString()}}</span><b>{{stage.status==='active'?'进行中':stage.status==='completed'?'已完成':'待开始'}}</b></div></div>
-    <div class="challenge-admin-actions"><button v-if="item.status==='draft'" class="admin-primary-button" @click="publishEventInstance(item)">发布活动</button><button v-if="nextEventStatus[item.status]" class="admin-primary-button" @click="transitionEventInstance(item,nextEventStatus[item.status])">推进至 {{eventStatusLabel[nextEventStatus[item.status]]}}</button><button v-if="item.status!=='draft'" class="admin-action" @click="createEventWatermark(item)">生成好友分享链接</button><button v-if="item.status!=='draft'" class="admin-action" @click="loadAttribution(item)">查看回流统计</button></div>
-    <label v-if="item.status==='published'" class="watermark-owner">推广人<select v-model="watermarkUserId"><option v-for="u in eventUsers" :key="u.id" :value="u.id">{{u.name}} · {{u.email}}</option></select></label>
+    <div class="challenge-admin-actions"><button v-if="item.status==='draft'" class="admin-primary-button" @click="publishEventInstance(item)">发布活动</button><button v-if="nextEventStatus[item.status]" class="admin-primary-button" @click="transitionEventInstance(item,nextEventStatus[item.status])">推进至 {{eventStatusLabel[nextEventStatus[item.status]]}}</button><button v-if="item.status!=='draft'&&item.legacy_challenge_id" class="admin-action" @click="createEventWatermark(item)">生成好友分享链接</button><button v-if="item.status!=='draft'" class="admin-action" @click="loadAttribution(item)">查看回流统计</button></div>
+    <label v-if="item.status!=='draft'&&item.legacy_challenge_id" class="watermark-owner">推广人<select v-model="watermarkUserId"><option v-for="u in eventUsers" :key="u.id" :value="u.id">{{u.name}} · {{u.email}}</option></select></label>
     <p v-if="watermarkLinks[item.id]" class="form-tip">推广链接：<a :href="watermarkLinks[item.id]" target="_blank" rel="noopener">{{watermarkLinks[item.id]}}</a></p>
     <div v-for="row in attribution[item.id]||[]" :key="row.code" class="challenge-admin-entry"><strong>{{row.code}}</strong><span>访问 {{row.counts.visit}} · 报名 {{row.counts.signup}} · 投稿 {{row.counts.submit}} · 投票 {{row.counts.vote}} · 分享 {{row.counts.share}}</span></div>
    </section>
