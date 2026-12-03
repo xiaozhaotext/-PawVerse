@@ -56,13 +56,13 @@ def _challenge_view(db, challenge, user=None):
 @router.get('/challenges')
 def challenges(request:Request,db:Session=Depends(db_session)):
     user=_optional_user(request,db)
-    rows=db.query(Challenge).filter(Challenge.status!='draft').order_by(Challenge.created_at.desc()).all()
+    rows=db.query(Challenge).filter(Challenge.kind=='community',Challenge.status!='draft').order_by(Challenge.created_at.desc()).all()
     return [_challenge_view(db,row,user) for row in rows]
 
 @router.get('/challenges/{challenge_id}')
 def challenge_detail(challenge_id:str,request:Request,db:Session=Depends(db_session)):
     row=db.get(Challenge,challenge_id)
-    if not row or row.status=='draft':raise HTTPException(404,'活动不存在')
+    if not row or row.kind!='community' or row.status=='draft':raise HTTPException(404,'活动不存在')
     return _challenge_view(db,row,_optional_user(request,db))
 
 @router.post('/challenges/{challenge_id}/entries',status_code=201)
@@ -132,7 +132,7 @@ def assist_entry(challenge_id:str,entry_id:str,request:Request,db:Session=Depend
 
 @router.get('/admin/challenges')
 def admin_challenges(user=Depends(admin),db:Session=Depends(db_session)):
-    return [_challenge_view(db,x) for x in db.query(Challenge).order_by(Challenge.created_at.desc()).all()]
+    return [_challenge_view(db,x) for x in db.query(Challenge).filter_by(kind='community').order_by(Challenge.created_at.desc()).all()]
 
 @router.post('/admin/challenges',status_code=201)
 def create_challenge(data:ChallengeInput,user=Depends(admin),db:Session=Depends(db_session)):
@@ -157,6 +157,49 @@ def create_challenge(data:ChallengeInput,user=Depends(admin),db:Session=Depends(
                 starts_at=start+(end-start)*stage['start_day']/template.duration_days,
                 ends_at=start+(end-start)*stage['end_day']/template.duration_days,status='pending'))
     audit(db,user,'challenge.create:'+row.id);db.commit();db.refresh(row)
+    return _challenge_view(db,row)
+
+@router.get('/pageants')
+def pageants(request:Request,db:Session=Depends(db_session)):
+    user=_optional_user(request,db)
+    rows=db.query(Challenge).filter(Challenge.kind=='pageant',Challenge.status!='draft').order_by(Challenge.created_at.desc()).all()
+    return [_challenge_view(db,row,user) for row in rows]
+
+@router.get('/pageants/{pageant_id}')
+def pageant_detail(pageant_id:str,request:Request,db:Session=Depends(db_session)):
+    row=db.get(Challenge,pageant_id)
+    if not row or row.kind!='pageant' or row.status=='draft':
+        raise HTTPException(404,'选美活动不存在')
+    return _challenge_view(db,row,_optional_user(request,db))
+
+@router.get('/admin/pageants')
+def admin_pageants(user=Depends(admin),db:Session=Depends(db_session)):
+    return [_challenge_view(db,x) for x in db.query(Challenge).filter_by(kind='pageant').order_by(Challenge.created_at.desc()).all()]
+
+@router.post('/admin/pageants',status_code=201)
+def create_pageant(data:ChallengeInput,user=Depends(admin),db:Session=Depends(db_session)):
+    row=Challenge(kind='pageant',**data.model_dump(),created_by=user.id,status='draft')
+    db.add(row);db.flush()
+    template=db.query(EventTemplate).filter_by(category='pageant',is_active=True).order_by(EventTemplate.created_at).first()
+    if not template:
+        import json
+        from .events import STAGE_BLUEPRINT
+        template=EventTemplate(name='线上宠物选美模板',category='pageant',duration_days=14,
+            stages_json=json.dumps([{'key':k,'label':label,'start_day':a,'end_day':b} for k,label,a,b in STAGE_BLUEPRINT],ensure_ascii=False),
+            watermark_enabled=True)
+        db.add(template);db.flush()
+    start=_parse(row.starts_at);end=_parse(row.ends_at)
+    event=Event(template_id=template.id,legacy_challenge_id=row.id,title=row.title,description=row.description,status='draft',
+        starts_at=start,ends_at=end,created_by=user.id,signup_starts_at=start,signup_ends_at=start+(end-start)*0.55,
+        voting_starts_at=start+(end-start)*0.55,voting_ends_at=end)
+    db.add(event);db.flush()
+    import json
+    for stage in json.loads(template.stages_json):
+        db.add(EventStage(event_id=event.id,stage_key=stage['key'],label=stage['label'],
+            starts_at=start+(end-start)*stage['start_day']/template.duration_days,
+            ends_at=start+(end-start)*stage['end_day']/template.duration_days,status='pending'))
+    audit(db,user,'pageant.create:'+row.id)
+    db.commit();db.refresh(row)
     return _challenge_view(db,row)
 
 @router.post('/admin/challenges/{challenge_id}/status')
@@ -190,22 +233,9 @@ def assign_award(challenge_id:str,data:ChallengeAwardInput,user=Depends(admin),d
     if not entry or entry.challenge_id!=challenge_id:raise HTTPException(404,'参赛作品不存在')
     new_label=data.award_label.strip()
     if not new_label:raise HTTPException(422,'荣誉名称不能为空')
-    previous_label=entry.award_label or ''
     entry.award_label=new_label
-    if previous_label != new_label:
-        pet=db.get(Pet,entry.pet_id)
-        # Before publication an award is a mutable draft decision. Replace its
-        # pending timeline projections in place so obsolete labels never remain.
-        old_notice=f'恭喜！你的宠物「{pet.name if pet else "宠物"}」在活动「{challenge.title}」获得「{previous_label}」荣誉。'
-        notice=db.query(Notification).filter_by(user_id=entry.user_id,message=old_notice).order_by(Notification.created_at.desc()).first() if previous_label else None
-        new_notice=f'恭喜！你的宠物「{pet.name if pet else "宠物"}」在活动「{challenge.title}」获得「{new_label}」荣誉。'
-        if notice: notice.message=new_notice
-        else: db.add(Notification(user_id=entry.user_id,message=new_notice))
-        old_growth=f'在「{challenge.title}」中获得「{previous_label}」。'
-        growth=db.query(Growth).filter_by(pet_id=entry.pet_id,title='获得活动荣誉',content=old_growth).order_by(Growth.created_at.desc()).first() if previous_label else None
-        new_growth=f'在「{challenge.title}」中获得「{new_label}」。'
-        if growth: growth.content=new_growth
-        else: db.add(Growth(pet_id=entry.pet_id,title='获得活动荣誉',content=new_growth))
+    # Award labels remain editable until final result publication. The pet timeline,
+    # public honor record and notification are written only when results are published.
     audit(db,user,'challenge.award:'+entry.id);db.commit()
     return _entry_view(db,entry,_counts(db,challenge_id))
 
@@ -235,5 +265,8 @@ def publish_challenge_results(challenge_id:str,user=Depends(admin),db:Session=De
             notice_text=f'恭喜！你的宠物「{pet.name if pet else "宠物"}」在活动「{row.title}」获得「{label}」荣誉。'
             notice=db.query(Notification).filter_by(user_id=entry.user_id,message=notice_text).first()
             if not notice:db.add(Notification(user_id=entry.user_id,message=notice_text))
+            growth_text=f'在「{row.title}」中获得「{label}」。'
+            growth=db.query(Growth).filter_by(pet_id=entry.pet_id,title='获得活动荣誉',content=growth_text).first()
+            if not growth:db.add(Growth(pet_id=entry.pet_id,title='获得活动荣誉',content=growth_text))
     audit(db,user,'challenge.results:'+challenge_id);db.commit()
     return _challenge_view(db,row)
