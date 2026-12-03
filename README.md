@@ -52,3 +52,6 @@
 在线 API：`/docs`。备份：停止服务后 `python scripts/backup.py`。
 
 更多见 [架构](docs/architecture.md)、[数据库 ER](docs/database.md)、[API](docs/api.md)、[设计系统](docs/design-system.md)、[测试报告](docs/test-report.md)、[下一阶段](docs/next-iteration.md)。
+
+## 第二阶段研发进度
+正在实现首场社区穿搭挑战闭环：管理员建活动草稿→发布→用户提交已有宠物作品→每人一票且禁止自投→管理员结束活动、设置荣誉并发布结果。后端包含独立数据表与 Alembic 增量迁移，正在补齐 API、前端、跨账号权限和 Windows 浏览器验收。该阶段尚未通过完整 CI 前，不标记为完成。

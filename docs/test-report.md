@@ -30,3 +30,6 @@ npm run build
 在普通 Windows 环境/CI 必须继续执行 `python -m pytest tests -q` 和 `python tests/browser_e2e.py`。验收脚本覆盖注册→建宠物→照片→预制任务→家园 WebGL→互动→作品→衣橱→回忆→移动端→重新登录。结果落地后才能将本报告的未完成项目改成通过。
 
 已知限制：未读取旧 ZIP；无云端照片识别/还原；预制资产精度为基础版；外部模型无自动骨骼适配；单 worker；无公网生产加固与配额；截图验收尚缺。当前是研发底座，不是正式运营版。
+
+## V0.1 Windows CI 补充验收
+本报告记录的是开发机本地 HTTP/浏览器环境限制；随后基于 V0.1 基线提交 `11b1c599` 的 GitHub Windows Actions 运行 `47026858185` 已全部通过（Python 后端、迁移、前端测试与构建、Chromium 浏览器验收），并成功生成 `pawverse-browser-evidence` 截图产物。因此 V0.1 的 Windows CI 验收已完成。该结论不等同于公网生产部署、云端 AI/3D 服务或多用户并发生产验收。

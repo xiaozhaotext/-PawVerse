@@ -19,3 +19,9 @@
 | 健康 | GET /api/health | 本地服务及未接入能力状态 |
 
 本版本为本地开发底座：Cookie 在 localhost 使用 HTTP。正式公网部署前需 HTTPS/secure cookie、登录限流、密码找回、上传配额、任务并发控制与服务端监控；当前只允许一个 uvicorn worker。
+
+| 活动 | GET /api/challenges；GET /api/challenges/{id} | 已发布活动列表、参赛作品、真实票数与个人参与状态 |
+| 报名 | POST /api/challenges/{id}/entries | 每位用户每场限一份；作品和宠物必须归属当前账号 |
+| 投票 | POST /api/challenges/{id}/votes | 每位用户每场限一票；禁止自投；只在活动时间窗内开放 |
+| 活动管理 | GET/POST /api/admin/challenges；POST /api/admin/challenges/{id}/status?status=active\|closed | 管理员创建草稿、发布和结束活动 |
+| 荣誉结果 | POST /api/admin/challenges/{id}/awards；POST /api/admin/challenges/{id}/publish-results | 结束后设置作品荣誉并发布结果 |
