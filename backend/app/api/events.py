@@ -165,9 +165,14 @@ def _archive_legacy_challenge(db, event, user, challenge):
     for entry in entries:
         pet = db.get(Pet, entry.pet_id)
         work = db.get(Work, entry.work_id)
-        completion = f'完成活动「{challenge.title}」，作品「{work.title if work else "参赛作品"}」已收录。'
-        if not db.query(Growth).filter_by(pet_id=entry.pet_id, title='活动完赛', content=completion).first():
-            db.add(Growth(pet_id=entry.pet_id, title='活动完赛', content=completion))
+        if challenge.kind == 'pageant':
+            completion_title = '线上选美参赛'
+            completion = f'参加线上选美「{challenge.title}」，作品「{work.title if work else "参赛作品"}」已归档。'
+        else:
+            completion_title = '活动完赛'
+            completion = f'完成活动「{challenge.title}」，作品「{work.title if work else "参赛作品"}」已收录。'
+        if not db.query(Growth).filter_by(pet_id=entry.pet_id, title=completion_title, content=completion).first():
+            db.add(Growth(pet_id=entry.pet_id, title=completion_title, content=completion))
         if work and not db.query(WorkEventTag).filter_by(work_id=work.id, event_id=event.id).first():
             db.add(WorkEventTag(work_id=work.id, event_id=event.id, tag='活动：' + challenge.title))
         if entry.award_label:
