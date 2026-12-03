@@ -4,6 +4,7 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from .core import db_session, STORAGE
 from .models import User, UserSession, now
+from .runtime_config import load_runtime_config
 def hash_password(password):
     salt=secrets.token_hex(16)
     return salt+':'+hashlib.scrypt(password.encode(),salt=salt.encode(),n=16384,r=8,p=1).hex()
@@ -49,4 +50,4 @@ def issue(db,user,response):
     token=secrets.token_urlsafe(32)
     db.add(UserSession(user_id=user.id,token_hash=digest(token),expires_at=now()+timedelta(days=7)))
     db.commit()
-    response.set_cookie('paw_session',token,httponly=True,samesite='strict',max_age=604800)
+    response.set_cookie('paw_session',token,httponly=True,secure=load_runtime_config().cookie_secure,samesite='strict',max_age=604800,path='/',)
