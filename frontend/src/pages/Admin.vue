@@ -85,6 +85,7 @@ onMounted(load)
   <RouterLink to="/dashboard" class="admin-brand"><span class="admin-brand-mark">✿</span><span>PAWVERSE<small>ADMIN CONSOLE</small></span></RouterLink>
   <div class="admin-workspace"><span class="workspace-avatar">P</span><span><strong>爪宇宙运营中心</strong><small>平台工作空间</small></span><span class="workspace-more">⌄</span></div>
   <div v-for="group in groups" :key="group" class="admin-nav-group"><div class="admin-nav-label">{{group}}</div><button v-for="t in tabs.filter(x=>x.group===group)" :key="t.id" :class="{active:tab===t.id}" @click="select(t.id)"><span class="admin-nav-icon">{{t.icon}}</span>{{t.label}}<span v-if="tab===t.id" class="active-mark"></span></button></div>
+  <RouterLink to="/admin/memorial-leads" class="back-to-site">♡ <span>纪念服务意向线索</span></RouterLink>
   <div class="admin-sidebar-bottom"><div class="admin-online"><i></i> 管理服务已连接</div><RouterLink to="/dashboard" class="back-to-site">↗ <span>返回宠物乐园前台</span></RouterLink></div>
  </aside>
  <main class="admin-content">
