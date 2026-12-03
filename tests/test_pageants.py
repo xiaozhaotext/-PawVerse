@@ -98,7 +98,7 @@ def test_pageant_full_online_lifecycle_and_pet_honor_archive(client):
             'entry_id':entry_id,'award_label':'春日人气萌宠'
         })
         assert award_before.status_code==200,award_before.text
-        not_public=voter_pageant_view=client.get(f'/api/pageants/{pageant_id}')
+        not_public=client.get(f'/api/pageants/{pageant_id}')
         assert not_public.status_code==200
         assert not_public.json()['entries'][0]['award_label']==''
         with Session() as db:
