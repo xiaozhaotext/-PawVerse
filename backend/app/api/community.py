@@ -290,7 +290,8 @@ def assign_award(challenge_id:str,data:ChallengeAwardInput,user=Depends(admin),d
     if not new_label:raise HTTPException(422,'荣誉名称不能为空')
     previous_label=entry.award_label or ''
     entry.award_label=new_label
-    if previous_label != new_label:
+    if previous_label != new_label and challenge.kind != 'pageant':
+        # P1 contract for regular challenges: keep one replaceable private timeline projection.
         pet=db.get(Pet,entry.pet_id)
         pet_name=pet.name if pet else '宠物'
         old_notice=f'恭喜！你的宠物「{pet_name}」在活动「{challenge.title}」获得「{previous_label}」荣誉。'
@@ -307,6 +308,8 @@ def assign_award(challenge_id:str,data:ChallengeAwardInput,user=Depends(admin),d
             growth.content=new_growth
         else:
             db.add(Growth(pet_id=entry.pet_id,title='获得活动荣誉',content=new_growth))
+    # Pageant awards stay private until result publication; publish_challenge_results creates
+    # the notification and growth projection once the public award is released.
     audit(db,user,'challenge.award:'+entry.id);db.commit()
     return _entry_view(db,entry,_counts(db,challenge_id))
 
