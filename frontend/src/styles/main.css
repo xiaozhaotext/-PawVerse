@@ -17,3 +17,6 @@
 
 
 .marathon-safety{display:flex;gap:12px;align-items:flex-start;padding:14px 18px;margin:12px 0 20px;border:1px solid #e8c9a2;border-left:4px solid #c58c4d;border-radius:12px;background:#fff9ef;color:#745a3d;font-size:11px;line-height:1.8}.marathon-safety strong{white-space:nowrap;color:#93642f}.marathon-photo-upload{grid-column:1/-1;padding:12px;border:1px dashed #cda5b4;border-radius:12px;background:#fff9fb}.marathon-photo-upload input{display:block;width:100%;margin-top:8px}.marathon-photo-upload small{display:block;color:var(--muted);margin-top:6px;font-size:10px}
+
+
+.marathon-checkins>div img{grid-column:1/-1;width:min(100%,260px);max-height:180px;object-fit:cover;border-radius:10px;margin-top:6px}
