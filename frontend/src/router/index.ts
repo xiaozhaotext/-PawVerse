@@ -25,6 +25,7 @@ const router=createRouter({history:createWebHistory(),routes:[
  {path:'/memorials/manage/:managePageId',component:MemorialPage,meta:{auth:true}},
  {path:'/memorials/:pageId',component:MemorialPage},
  {path:'/profile',component:()=>import('../pages/Profile.vue'),meta:{auth:true}},
+ {path:'/me',redirect:'/profile'},
  {path:'/challenges',component:Challenges},
  {path:'/pageants',component:Pageants},
  {path:'/honors',component:HonorWall},
