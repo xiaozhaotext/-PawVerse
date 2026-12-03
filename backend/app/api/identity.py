@@ -2,6 +2,7 @@ from .deps import *
 from datetime import timedelta
 import secrets, hmac
 from ..models import PasswordResetToken, now
+from ..security import is_user_suspended
 from ..schemas import PasswordChangeInput, PasswordForgotInput, PasswordResetInput
 
 @router.get('/health')
@@ -20,7 +21,7 @@ def register(data:Auth,response:Response,db:Session=Depends(db_session)):
 def login(data:Auth,response:Response,db:Session=Depends(db_session)):
     user=db.query(User).filter_by(email=data.email).first()
     if not user or not verify(data.password,user.password_hash):raise HTTPException(401,'邮箱或密码不正确')
-    if not user.is_active:raise HTTPException(403,'账号已停用，请联系平台管理员恢复')
+    if is_user_suspended(user):raise HTTPException(403,'账号已停用，请联系平台管理员恢复')
     issue(db,user,response)
     return view(user)
 
@@ -54,7 +55,10 @@ def forgot_password(data:PasswordForgotInput,db:Session=Depends(db_session)):
     # Desktop-only recovery: a short-lived token is written to the local app
     # data folder. No email is sent or falsely reported as sent.
     user=db.query(User).filter_by(email=data.email).first()
-    if user and user.is_active:
+    if user and not is_user_suspended(user):
+        recent=db.query(PasswordResetToken).filter(PasswordResetToken.user_id==user.id,PasswordResetToken.created_at>=now()-timedelta(seconds=60)).first()
+        if recent:
+            return {'success':True,'message':'如果账号存在且处于启用状态，本机已生成 30 分钟有效的重置凭证。','recovery_file':'%LOCALAPPDATA%\\PawVerse\\storage\\password-reset.txt'}
         db.query(PasswordResetToken).filter_by(user_id=user.id).delete(synchronize_session=False)
         token=secrets.token_urlsafe(36)
         db.add(PasswordResetToken(user_id=user.id,token_hash=digest(token),expires_at=now()+timedelta(minutes=30)))
