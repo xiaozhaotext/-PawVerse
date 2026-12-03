@@ -12,3 +12,6 @@ router.include_router(admin_router)
 
 from .events import router as event_router
 router.include_router(event_router)
+
+from .pet_honors import router as pet_honors_router
+router.include_router(pet_honors_router)
