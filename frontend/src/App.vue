@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import {onMounted,ref} from 'vue'
 import {useSession} from './stores/session'
-import {onMounted,ref} from 'vue'
-const session=useSession(),isAdmin=ref(false)
+const session=useSession()
+const isAdmin=ref(false)
 onMounted(async()=>{try{const response=await fetch('/api/admin/me',{credentials:'same-origin'});isAdmin.value=response.ok}catch{isAdmin.value=false}})
 </script>
 <template>
@@ -12,7 +12,8 @@ onMounted(async()=>{try{const response=await fetch('/api/admin/me',{credentials:
   <div class="nav-caption">YOUR LITTLE UNIVERSE</div>
   <nav>
    <RouterLink to="/dashboard"><span class="nav-icon">⌂</span>陪伴工作台</RouterLink>
-   <RouterLink to="/pets"><span class="nav-icon">♡</span>我的宠物</RouterLink><RouterLink to="/challenges"><span class="nav-icon">✿</span>活动挑战</RouterLink>
+   <RouterLink to="/pets"><span class="nav-icon">♡</span>我的宠物</RouterLink>
+   <RouterLink to="/challenges"><span class="nav-icon">✿</span>活动挑战</RouterLink>
    <RouterLink to="/profile"><span class="nav-icon">◉</span>个人中心</RouterLink>
    <RouterLink v-if="isAdmin" to="/admin"><span class="nav-icon">✧</span>平台管理</RouterLink>
   </nav>
