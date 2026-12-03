@@ -39,6 +39,12 @@ def admin(user=Depends(authenticated_user)):
 class AdminClaimInput(BaseModel):
     setup_code: str = Field(min_length=16,max_length=128)
 
+@router.get('/bootstrap-status')
+def bootstrap_status(db:Session=Depends(db_session)):
+    allowlist={x.strip().lower() for x in os.getenv('PAW_ADMIN_EMAILS','').split(',') if x.strip()}
+    initialized=bool(allowlist) or db.query(User).filter(User.role=='super_admin').first() is not None
+    return {'initialized':initialized,'claim_open':not initialized}
+
 @router.post('/claim')
 def claim_admin(body:AdminClaimInput, db:Session=Depends(db_session), user=Depends(authenticated_user)):
     # One-time local desktop bootstrap. The launcher creates this random secret
