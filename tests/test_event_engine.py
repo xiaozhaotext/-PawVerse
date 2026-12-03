@@ -1,4 +1,5 @@
 from conftest import register
+from fastapi.testclient import TestClient
 from app.core import Session
 from app.models import User
 from app.api.admin import admin
@@ -96,7 +97,7 @@ def test_event_lifecycle_rejects_skipped_transitions(client):
 def test_challenge_migrates_to_event_and_public_assist_is_exposure_only(client):
     user=_admin_user(client)
     from app.main import app
-    from app.models import Pet,Work,WorkMedia,Event
+    from app.models import Pet,Work,WorkMedia,Event,EventStage
     from datetime import datetime,timezone,timedelta
     app.dependency_overrides[admin]=lambda:user
     try:
@@ -115,6 +116,11 @@ def test_challenge_migrates_to_event_and_public_assist_is_exposure_only(client):
             work=Work(pet_id=pet.id,title='参赛作品');db.add(work);db.flush()
             db.add(WorkMedia(work_id=work.id,path='fixture.png'));db.commit()
             pet_id,work_id=pet.id,work.id
+            event.signup_starts_at=datetime.now(timezone.utc)-timedelta(days=1)
+            event.signup_ends_at=datetime.now(timezone.utc)+timedelta(days=1)
+            event.voting_starts_at=datetime.now(timezone.utc)-timedelta(hours=1)
+            event.voting_ends_at=datetime.now(timezone.utc)+timedelta(days=1)
+            db.commit()
         entry=client.post(f'/api/challenges/{cid}/entries',json={'pet_id':pet_id,'work_id':work_id,'caption':'春日穿搭'})
         assert entry.status_code==201,entry.text
         entry_id=entry.json()['id']
