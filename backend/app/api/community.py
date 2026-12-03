@@ -22,7 +22,8 @@ def _entry_view(db, entry, votes):
     pet=db.get(Pet,entry.pet_id)
     work=db.get(Work,entry.work_id)
     media=db.query(WorkMedia).filter_by(work_id=entry.work_id).first()
-    return {**view(entry),'pet_name':pet.name if pet else '已删除宠物','work_title':work.title if work else '', 'image_url':'/api/media/works/'+media.id if media else None,'votes':votes.get(entry.id,0)}
+    payload=view(entry);payload.pop('user_id',None)
+    return {**payload,'pet_name':pet.name if pet else '已删除宠物','work_title':work.title if work else '', 'image_url':'/api/media/works/'+media.id if media else None,'votes':votes.get(entry.id,0)}
 
 def _challenge_view(db, challenge, user=None):
     entries=db.query(ChallengeEntry).filter_by(challenge_id=challenge.id).all()
