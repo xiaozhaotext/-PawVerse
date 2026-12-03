@@ -105,7 +105,8 @@ def main():
         page.reload();page.get_by_text('人气作品').wait_for()
         page.screenshot(path=str(SHOTS/'05-community-challenge.png'),full_page=True)
         participant_context.close()
-\n        page.set_viewport_size({'width':390,'height':844})
+
+        page.set_viewport_size({'width':390,'height':844})
         page.screenshot(path=str(SHOTS/'04-memories-mobile.png'),full_page=True)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Mobile horizontal overflow'
         page.locator('nav a[href="/profile"]').click()
@@ -114,7 +115,7 @@ def main():
         page.get_by_role('button',name='登录',exact=True).click();page.wait_for_url('**/dashboard')
         page.get_by_role('link',name='豆包').wait_for()
         assert not errors,errors
-        (SHOTS/'acceptance.json').write_text(json.dumps({'status':'passed','flows':['register','pet identity','photo','manual appearance','persistent model task','GLB WebGL','interaction','snapshot work','wardrobe','memories','mobile overflow','logout/login'],'browser_errors':errors},ensure_ascii=False,indent=2),encoding='utf-8')
+        (SHOTS/'acceptance.json').write_text(json.dumps({'status':'passed','flows':['register','pet identity','photo','manual appearance','persistent model task','GLB WebGL','interaction','snapshot work','wardrobe','memories','challenge create/entry/vote/award/results','mobile overflow','logout/login'],'browser_errors':errors},ensure_ascii=False,indent=2),encoding='utf-8')
         browser.close()
     print('Browser acceptance: PASS')
 if __name__=='__main__':main()
