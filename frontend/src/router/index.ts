@@ -37,5 +37,5 @@ const router=createRouter({history:createWebHistory(),routes:[
  {path:'/challenges/:id',component:ChallengeDetail},
  {path:'/admin',component:Admin,meta:{auth:true,admin:true}},
  {path:'/:pathMatch(.*)*',redirect:'/dashboard'}]})
-router.beforeEach(async to=>{const session=useSession();if(!session.loaded)await session.refresh();if(to.meta.auth&&!session.user)return '/login';})
+router.beforeEach(async to=>{const session=useSession();if(!session.loaded)await session.refresh();if(to.meta.auth&&!session.user)return '/login';if(to.path==='/memorial-service'){try{const response=await fetch('/api/site-config');if(!response.ok)return '/';const config=await response.json();if(!config?.features?.memorial)return '/'}catch{return '/'}}})
 export default router
