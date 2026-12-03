@@ -48,4 +48,6 @@ def load_runtime_config(environ=None) -> RuntimeConfig:
             raise ValueError('PAW_SESSION_COOKIE_SECURE must be enabled in production')
         if not database_url:
             raise ValueError('DATABASE_URL must be explicitly configured in production')
+        if not database_url.startswith(('postgresql://', 'postgresql+')):
+            raise ValueError('Production requires PostgreSQL; SQLite is for local development and tests')
     return RuntimeConfig(environment, origins, cookie_secure, database_url)
