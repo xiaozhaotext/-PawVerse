@@ -2,23 +2,23 @@
 import {computed,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {api,json} from '../api/client.mjs'
-const route=useRoute(),id=computed(()=>String(route.params.id))
+const route=useRoute(),id=computed(()=>String(route.params.id)),watermark=computed(()=>String(route.query.wm||''))
 const item=ref<any>(null),pets=ref<any[]>([]),works=ref<any[]>([]),petId=ref(''),workId=ref(''),caption=ref(''),busy=ref(false),error=ref(''),success=ref('')
 const lifecycle=computed(()=>item.value?.lifecycle_status||item.value?.status)
 const canSubmit=computed(()=>['signup_open','ongoing','active'].includes(lifecycle.value)&&!!pets.value.length&&!item.value?.my_entry_id)
 let refreshTimer:any=null
 function deviceId(){let id=localStorage.getItem('pawverse-device-id');if(!id){id=crypto.randomUUID();localStorage.setItem('pawverse-device-id',id)}return id}
-async function load(){
+async function trackAttribution(action:string){if(!watermark.value)return;try{const day=new Date().toISOString().slice(0,10);await api('/events/w/'+watermark.value+'/track',json('POST',{action,idempotency_key:deviceId()+'-'+action+'-'+day}))}catch{}}\nasync function load(){
  error.value='';success.value=''
  try{
-  item.value=await api('/challenges/'+id.value)
+  item.value=await api('/challenges/'+id.value)\n  await trackAttribution('visit')
   try{pets.value=await api('/pets')}catch{pets.value=[]}
   if(pets.value.length){const all=await Promise.all(pets.value.map(p=>api('/pets/'+p.id+'/works')));works.value=all.flat().map((w:any)=>({...w,pet_name:pets.value.find(p=>p.id===w.pet_id)?.name||'宠物作品'}));if(!petId.value)petId.value=pets.value[0].id}
  }catch(e:any){error.value=e.message}
 }
 onMounted(()=>{load();refreshTimer=setInterval(async()=>{try{const fresh=await api('/challenges/'+id.value);item.value=fresh}catch{}},5000)});onBeforeUnmount(()=>{if(refreshTimer)clearInterval(refreshTimer)});watch(id,load)
-async function submit(){busy.value=true;error.value='';success.value='';try{await api('/challenges/'+id.value+'/entries',json('POST',{pet_id:petId.value,work_id:workId.value,caption:caption.value}));await load();success.value='报名成功，作品已提交'}catch(e:any){error.value=e.message}finally{busy.value=false}}
-async function vote(entry:any){busy.value=true;error.value='';try{await api('/challenges/'+id.value+'/votes',{...json('POST',{entry_id:entry.id}),headers:{'X-Device-ID':deviceId()}});await load();success.value='投票成功'}catch(e:any){error.value=e.message}finally{busy.value=false}}
+async function submit(){busy.value=true;error.value='';success.value='';try{await api('/challenges/'+id.value+'/entries',json('POST',{pet_id:petId.value,work_id:workId.value,caption:caption.value}));await load();await trackAttribution('submit');success.value='报名成功，作品已提交'}catch(e:any){error.value=e.message}finally{busy.value=false}}
+async function vote(entry:any){busy.value=true;error.value='';try{await api('/challenges/'+id.value+'/votes',{...json('POST',{entry_id:entry.id}),headers:{'X-Device-ID':deviceId()}});await load();await trackAttribution('vote');success.value='投票成功'}catch(e:any){error.value=e.message}finally{busy.value=false}}
 async function assist(entry:any){busy.value=true;error.value='';try{const r=await api('/challenges/'+id.value+'/entries/'+entry.id+'/assist',{...json('POST',{}),headers:{'X-Device-ID':deviceId()}});await load();success.value=r.duplicate?'你已经助力过啦':'好友助力成功，仅增加作品曝光，不增加票数'}catch(e:any){error.value=e.message}finally{busy.value=false}}
 function date(v:string){return new Date(v).toLocaleString()}
 </script>
