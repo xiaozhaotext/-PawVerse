@@ -45,13 +45,13 @@ def test_photo_work_private_and_delete():
     with Session() as db:
         user,_=owner(db);other,_=owner(db,'stranger@example.com');pet=api.create_pet(PetInput(name='豆包',species='cat'),user,db)
         photo=complete(api.upload_photo(pet['id'],upload(picture()),user,db))
-        assert api.media('photos',photo['id'],user,db).path.is_file()
-        with pytest.raises(HTTPException):api.media('photos',photo['id'],other,db)
+        assert api.media('photos',photo['id'],user=user,db=db).path.is_file()
+        with pytest.raises(HTTPException):api.media('photos',photo['id'],user=other,db=db)
         work=complete(api.add_work(pet['id'],'合影',upload(picture()),user,db))
         media=db.query(WorkMedia).filter_by(work_id=work['id']).one()
         media_path=STORAGE/media.path
         assert media_path.is_file()
-        with pytest.raises(HTTPException):api.media('works',media.id,other,db)
+        with pytest.raises(HTTPException):api.media('works',media.id,user=other,db=db)
         api.delete_work(pet['id'],work['id'],user,db)
         assert not media_path.exists()
         photo_path=STORAGE/db.get(Photo,photo['id']).path
