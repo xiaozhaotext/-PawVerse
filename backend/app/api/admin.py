@@ -102,6 +102,10 @@ def user_status(user_id:str, body:StatusInput, db:Session=Depends(db_session), a
     if target.email.lower() in allowed and body.suspended:
         raise HTTPException(409,'不能停用配置白名单中的平台管理员')
     target.is_active=not body.suspended
+    cfg=load_config(); suspended={x.lower() for x in cfg.get('suspended_users',[])}
+    if body.suspended: suspended.add(target.email.lower())
+    else: suspended.discard(target.email.lower())
+    cfg['suspended_users']=sorted(suspended); save_config(cfg)
     if body.suspended:
         db.query(UserSession).filter_by(user_id=target.id).delete(synchronize_session=False)
     db.add(Audit(user_id=actor.id,action=('suspend_user:' if body.suspended else 'restore_user:')+target.id))
