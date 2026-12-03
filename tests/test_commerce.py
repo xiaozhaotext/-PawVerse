@@ -85,7 +85,7 @@ def test_cps_goods_track_outbound_click_and_never_create_fake_platform_order(cli
         app.dependency_overrides.pop(admin,None)
     register(client,'cps-buyer@example.com')
     pet_id=_pet('cps-buyer@example.com')
-    click=client.post(f'/api/commerce/products/{product_id}/cps-click',json={'pet_id':pet_id})
+    click=client.post(f'/api/commerce/products/{product_id}/cps-click',data={'pet_id':pet_id})
     assert click.status_code==303
     assert click.headers['location']=='https://shop.example.com/p/lead-01'
     rejected=client.post('/api/commerce/orders',json={'pet_id':pet_id,'idempotency_key':'cps-checkout-0001','items':[{'product_id':product_id,'quantity':1}]})
