@@ -93,6 +93,10 @@ def test_online_marathon_registration_checkin_completion_and_certificate(client)
     assert certificate.status_code==200,certificate.text
     assert certificate.json()['completed_km']==1
     assert certificate.json()['completed_m']==1000
+    after_completion=client.post(f'/api/marathons/{marathon_id}/checkins',json={
+        'checkin_date':today,'distance_m':1000,'photo_id':photo_id
+    })
+    assert after_completion.status_code==409
     with Session() as db:
         assert db.query(MarathonCheckin).count()==1
         assert db.query(MarathonCompletion).count()==1
