@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import {computed} from 'vue'
+import {ref,watch} from 'vue'
 import {useSession} from './stores/session'
 const session=useSession()
-const isAdmin=computed(()=>session.user?.email==='admin@pawverse.local')
+const isAdmin=ref(false)
+watch(()=>session.user,async user=>{if(!user){isAdmin.value=false;return}try{const response=await fetch('/api/admin/me',{credentials:'same-origin'});isAdmin.value=response.ok}catch{isAdmin.value=false}},{immediate:true})
 </script>
 <template>
 <div class="shell">
@@ -12,6 +13,7 @@ const isAdmin=computed(()=>session.user?.email==='admin@pawverse.local')
   <nav>
    <RouterLink to="/dashboard"><span class="nav-icon">⌂</span>陪伴工作台</RouterLink>
    <RouterLink to="/pets"><span class="nav-icon">♡</span>我的宠物</RouterLink>
+   <RouterLink to="/challenges"><span class="nav-icon">✿</span>活动挑战</RouterLink>
    <RouterLink to="/profile"><span class="nav-icon">◉</span>个人中心</RouterLink>
    <RouterLink v-if="isAdmin" to="/admin"><span class="nav-icon">✧</span>平台管理</RouterLink>
   </nav>
