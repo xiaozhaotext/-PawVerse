@@ -16,7 +16,10 @@ def _date(value):
     return parsed
 
 def upgrade():
-    op.add_column('events',sa.Column('legacy_challenge_id',sa.String(36),sa.ForeignKey('challenges.id',ondelete='SET NULL'),nullable=True))
+    # SQLite cannot ALTER TABLE ADD COLUMN with a foreign-key constraint.
+    # Batch mode rebuilds the table while preserving existing event rows and constraints.
+    with op.batch_alter_table('events') as batch:
+        batch.add_column(sa.Column('legacy_challenge_id',sa.String(36),sa.ForeignKey('challenges.id',ondelete='SET NULL'),nullable=True))
     op.create_index('ix_events_legacy_challenge_id','events',['legacy_challenge_id'],unique=True)
     for name in ('signup_starts_at','signup_ends_at','voting_starts_at','voting_ends_at'):
         op.add_column('events',sa.Column(name,sa.DateTime(),nullable=True))
