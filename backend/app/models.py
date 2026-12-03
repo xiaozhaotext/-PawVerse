@@ -255,3 +255,74 @@ class MarathonCompletion(Row, Base):
     certificate_code=Column(String(32),nullable=False,unique=True,index=True)
     completed_km=Column(Integer,nullable=False)
     completed_m=Column(Integer,nullable=False,default=0)
+
+
+class CommerceProduct(Row, Base):
+    __tablename__='commerce_products'
+    sku=Column(String(64),nullable=False,unique=True,index=True)
+    title=Column(String(160),nullable=False)
+    description=Column(Text,nullable=False,default='')
+    product_type=Column(String(24),nullable=False,index=True)  # virtual_item, physical_cps, event_fee, membership
+    price_cents=Column(Integer,nullable=False)
+    currency=Column(String(3),nullable=False,default='CNY',server_default='CNY')
+    stock_on_hand=Column(Integer,nullable=True)
+    stock_reserved=Column(Integer,nullable=False,default=0,server_default='0')
+    external_url=Column(String(1000),nullable=False,default='')
+    event_id=Column(ForeignKey('events.id',ondelete='SET NULL'),nullable=True,index=True)
+    membership_days=Column(Integer,nullable=True)
+    status=Column(String(20),nullable=False,default='draft',server_default='draft',index=True)
+    created_by=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True)
+
+class CommerceOrder(Row, Base):
+    __tablename__='commerce_orders'
+    order_no=Column(String(32),nullable=False,unique=True,index=True)
+    user_id=Column(ForeignKey('users.id',ondelete='RESTRICT'),nullable=False,index=True)
+    pet_id=Column(ForeignKey('pets.id',ondelete='RESTRICT'),nullable=False,index=True)
+    status=Column(String(24),nullable=False,default='pending_payment',server_default='pending_payment',index=True)
+    total_cents=Column(Integer,nullable=False)
+    currency=Column(String(3),nullable=False,default='CNY',server_default='CNY')
+    idempotency_key=Column(String(80),nullable=False)
+    expires_at=Column(DateTime,nullable=False)
+    __table_args__=(UniqueConstraint('user_id','idempotency_key',name='uq_commerce_order_user_idempotency'),)
+
+class CommerceOrderItem(Row, Base):
+    __tablename__='commerce_order_items'
+    order_id=Column(ForeignKey('commerce_orders.id',ondelete='CASCADE'),nullable=False,index=True)
+    product_id=Column(ForeignKey('commerce_products.id',ondelete='RESTRICT'),nullable=False,index=True)
+    pet_id=Column(ForeignKey('pets.id',ondelete='RESTRICT'),nullable=False,index=True)
+    product_type=Column(String(24),nullable=False)
+    sku_snapshot=Column(String(64),nullable=False)
+    title_snapshot=Column(String(160),nullable=False)
+    unit_price_cents=Column(Integer,nullable=False)
+    quantity=Column(Integer,nullable=False)
+    line_total_cents=Column(Integer,nullable=False)
+    event_id=Column(ForeignKey('events.id',ondelete='SET NULL'),nullable=True)
+    membership_days=Column(Integer,nullable=True)
+
+class CommercePayment(Row, Base):
+    __tablename__='commerce_payments'
+    order_id=Column(ForeignKey('commerce_orders.id',ondelete='RESTRICT'),nullable=False,index=True)
+    provider=Column(String(40),nullable=False,default='unconfigured')
+    status=Column(String(24),nullable=False,default='not_configured',index=True)
+    amount_cents=Column(Integer,nullable=False)
+    currency=Column(String(3),nullable=False,default='CNY')
+    provider_payment_id=Column(String(120),nullable=True,unique=True)
+    idempotency_key=Column(String(80),nullable=False,unique=True)
+    message=Column(String(300),nullable=False,default='')
+
+class MembershipEntitlement(Row, Base):
+    __tablename__='membership_entitlements'
+    user_id=Column(ForeignKey('users.id',ondelete='CASCADE'),nullable=False,index=True)
+    pet_id=Column(ForeignKey('pets.id',ondelete='CASCADE'),nullable=False,index=True)
+    order_item_id=Column(ForeignKey('commerce_order_items.id',ondelete='RESTRICT'),nullable=False,unique=True)
+    membership_key=Column(String(40),nullable=False)
+    starts_at=Column(DateTime,nullable=False)
+    ends_at=Column(DateTime,nullable=False)
+    status=Column(String(20),nullable=False,default='active',server_default='active')
+
+class CpsClick(Row, Base):
+    __tablename__='commerce_cps_clicks'
+    product_id=Column(ForeignKey('commerce_products.id',ondelete='RESTRICT'),nullable=False,index=True)
+    user_id=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True,index=True)
+    pet_id=Column(ForeignKey('pets.id',ondelete='SET NULL'),nullable=True,index=True)
+    destination_url=Column(String(1000),nullable=False)

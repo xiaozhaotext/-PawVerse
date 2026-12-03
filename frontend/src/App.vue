@@ -17,6 +17,7 @@ watch(()=>session.user,async user=>{if(!user){isAdmin.value=false;showAdminEntry
    <RouterLink to="/pageants"><span class="nav-icon">✧</span>线上选美</RouterLink>
    <RouterLink to="/honors"><span class="nav-icon">♕</span>荣誉墙</RouterLink>
    <RouterLink to="/marathons"><span class="nav-icon">↗</span>线上马拉松</RouterLink>
+   <RouterLink to="/shop"><span class="nav-icon">▣</span>宠物商城</RouterLink>
    <RouterLink to="/profile"><span class="nav-icon">◉</span>个人中心</RouterLink>
    <RouterLink v-if="session.user && showAdminEntry" to="/admin"><span class="nav-icon">✧</span>{{isAdmin?'平台管理':'初始化管理后台'}}</RouterLink>
   </nav>
