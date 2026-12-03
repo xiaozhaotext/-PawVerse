@@ -157,6 +157,32 @@ def main():
         assert sum('人气作品' in n['message'] for n in notices)==1
         growth=participant_page.request.get(BASE+'/api/pets/'+participant_pet_id+'/notes/growth').json()
         assert any(x['title']=='获得活动荣誉' for x in growth)
+        # P2: online marathon registration, daily distance check-in and completion certificate.
+        marathon_now=datetime.now(timezone.utc)
+        marathon_response=page.request.post(BASE+'/api/admin/marathons',data=json.dumps({
+            'title':'CI 线上陪伴马拉松','description':'和宠物一起完成每日里程。','target_km':1,
+            'signup_starts_at':(marathon_now-timedelta(days=1)).isoformat(),
+            'starts_at':(marathon_now+timedelta(seconds=2)).isoformat(),
+            'ends_at':(marathon_now+timedelta(days=2)).isoformat()
+        }),headers={'Content-Type':'application/json'})
+        assert marathon_response.status==201,marathon_response.text()
+        marathon=marathon_response.json();mid=marathon['id']
+        assert page.request.post(BASE+f'/api/admin/marathons/{mid}/publish').status==200
+        assert participant_page.request.post(BASE+f'/api/marathons/{mid}/join',data=json.dumps({
+            'pet_id':participant_pet_id
+        }),headers={'Content-Type':'application/json'}).status==201
+        time.sleep(2.2)
+        assert page.request.post(BASE+f'/api/admin/marathons/{mid}/start').status==200
+        marathon_checkin=participant_page.request.post(BASE+f'/api/marathons/{mid}/checkins',data=json.dumps({
+            'checkin_date':datetime.now(timezone.utc).date().isoformat(),'distance_m':1000,'note':'和宠物一起完成一公里'
+        }),headers={'Content-Type':'application/json'})
+        assert marathon_checkin.status==201,marathon_checkin.text()
+        assert marathon_checkin.json()['progress']['progress_percent']==100
+        certificate=participant_page.request.get(BASE+f'/api/marathons/{mid}/certificate')
+        assert certificate.status==200 and certificate.json()['completed_km']==1
+        participant_page.goto(BASE+'/marathons')
+        participant_page.get_by_role('heading',name='和它一起，跑出每一步的意义。').wait_for()
+        participant_page.get_by_text('已完赛',exact=True).wait_for()
         participant_context.close()
 
         page.set_viewport_size({'width':390,'height':844})
@@ -168,7 +194,7 @@ def main():
         page.get_by_role('button',name='登录',exact=True).click();page.wait_for_url('**/dashboard')
         page.get_by_role('link',name='豆包').wait_for()
         assert not errors,errors
-        (SHOTS/'acceptance.json').write_text(json.dumps({'status':'passed','flows':['register','pet identity','photo','manual appearance','persistent model task','GLB WebGL','interaction','snapshot work','wardrobe','memories','challenge create/entry/vote/award/results','mobile overflow','logout/login'],'browser_errors':errors},ensure_ascii=False,indent=2),encoding='utf-8')
+        (SHOTS/'acceptance.json').write_text(json.dumps({'status':'passed','flows':['register','pet identity','photo','manual appearance','persistent model task','GLB WebGL','interaction','snapshot work','wardrobe','memories','challenge create/entry/vote/award/results','online marathon join/check-in/completion/certificate','mobile overflow','logout/login'],'browser_errors':errors},ensure_ascii=False,indent=2),encoding='utf-8')
         browser.close()
     print('Browser acceptance: PASS')
 if __name__=='__main__':main()
