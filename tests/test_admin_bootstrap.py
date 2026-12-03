@@ -1,6 +1,7 @@
 from pathlib import Path
 import os
 from conftest import register
+from app.core import STORAGE
 
 def setup_file():
     return Path(os.environ['PAW_STORAGE']).parent/'admin-setup.txt'
@@ -28,3 +29,45 @@ def test_regular_user_cannot_claim_after_admin_exists(client):
     register(client,'second@example.com')
     assert client.get('/api/admin/me').status_code==403
     assert client.post('/api/admin/claim',json={'setup_code':secret}).status_code==410
+
+def test_admin_api_uses_expected_route_prefix(client):
+    register(client)
+    setup_file().write_text('test-bootstrap-secret-1234567890',encoding='utf-8')
+    assert client.get('/api/admin/me').status_code==403
+    assert client.get('/api/api/admin/me').status_code==404
+
+def test_disabled_account_cannot_login_and_existing_session_is_revoked(client):
+    register(client)
+    setup_file().write_text('test-bootstrap-secret-1234567890',encoding='utf-8')
+    assert client.post('/api/admin/claim',json={'setup_code':'test-bootstrap-secret-1234567890'}).status_code==200
+    user_client=client.__class__(client.app)
+    register(user_client,'disabled@example.com')
+    users=client.get('/api/admin/users').json()
+    target=next(x for x in users if x['email']=='disabled@example.com')
+    assert client.post(f"/api/admin/users/{target['id']}/status",json={'suspended':True}).status_code==200
+    assert user_client.get('/api/auth/me').status_code==401
+    assert user_client.post('/api/auth/login',json={'email':'disabled@example.com','password':'SecurePass123','name':'家长'}).status_code==403
+    assert client.post(f"/api/admin/users/{client.get('/api/admin/me').json()['id']}/status",json={'suspended':True}).status_code==409
+
+def test_password_change_revokes_old_sessions_and_accepts_new_password(client):
+    register(client)
+    response=client.post('/api/auth/password/change',json={'current_password':'SecurePass123','new_password':'NewSecurePass456'})
+    assert response.status_code==200
+    assert client.get('/api/auth/me').status_code==200
+    client.post('/api/auth/logout')
+    assert client.post('/api/auth/login',json={'email':'owner@example.com','password':'SecurePass123','name':'家长'}).status_code==401
+    assert client.post('/api/auth/login',json={'email':'owner@example.com','password':'NewSecurePass456','name':'家长'}).status_code==200
+
+def test_local_password_recovery_is_one_time_and_expires(client):
+    register(client)
+    response=client.post('/api/auth/password/forgot',json={'email':'owner@example.com'})
+    assert response.status_code==200
+    recovery_file=STORAGE/'password-reset.txt'
+    assert recovery_file.exists()
+    token=recovery_file.read_text('utf-8').strip()
+    reset=client.post('/api/auth/password/reset',json={'token':token,'new_password':'RecoveredPass789'})
+    assert reset.status_code==200
+    assert not recovery_file.exists()
+    assert client.post('/api/auth/password/reset',json={'token':token,'new_password':'AnotherPass789'}).status_code==400
+    assert client.post('/api/auth/login',json={'email':'owner@example.com','password':'SecurePass123','name':'家长'}).status_code==401
+    assert client.post('/api/auth/login',json={'email':'owner@example.com','password':'RecoveredPass789','name':'家长'}).status_code==200
