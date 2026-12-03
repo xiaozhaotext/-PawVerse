@@ -4,5 +4,5 @@ from .pets import *
 from .media import *
 from .models import *
 from .companionship import *
-from .admin import *
-from .admin import public_router
+from .admin import router as admin_router, public_router
+router.include_router(admin_router)
