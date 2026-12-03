@@ -101,7 +101,7 @@ def set_challenge_status(challenge_id:str,status:str,user=Depends(admin),db:Sess
 def assign_award(challenge_id:str,data:ChallengeAwardInput,user=Depends(admin),db:Session=Depends(db_session)):
     challenge=db.get(Challenge,challenge_id)
     if not challenge:raise HTTPException(404,'活动不存在')
-    if challenge.status not in ('closed','results_published'):raise HTTPException(409,'请先结束活动，再设置荣誉')
+    if challenge.status!='closed':raise HTTPException(409,'请先结束活动；结果发布后荣誉不可修改')
     entry=db.get(ChallengeEntry,data.entry_id)
     if not entry or entry.challenge_id!=challenge_id:raise HTTPException(404,'参赛作品不存在')
     new_label=data.award_label.strip()
