@@ -241,3 +241,4 @@ class MarathonCompletion(Row, Base):
     participant_id=Column(ForeignKey('marathon_participants.id',ondelete='CASCADE'),nullable=False,unique=True,index=True)
     certificate_code=Column(String(32),nullable=False,unique=True,index=True)
     completed_km=Column(Integer,nullable=False)
+    completed_m=Column(Integer,nullable=False,default=0)
