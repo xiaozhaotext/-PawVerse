@@ -101,11 +101,17 @@ def set_challenge_status(challenge_id:str,status:str,user=Depends(admin),db:Sess
 def assign_award(challenge_id:str,data:ChallengeAwardInput,user=Depends(admin),db:Session=Depends(db_session)):
     challenge=db.get(Challenge,challenge_id)
     if not challenge:raise HTTPException(404,'活动不存在')
-    if challenge.status not in ('closed','results_published'):raise HTTPException(409,'请先结束活动，再设置荣誉')
+    if challenge.status!='closed':raise HTTPException(409,'请先结束活动；结果发布后荣誉不可修改')
     entry=db.get(ChallengeEntry,data.entry_id)
     if not entry or entry.challenge_id!=challenge_id:raise HTTPException(404,'参赛作品不存在')
-    entry.award_label=data.award_label.strip()
-    if not entry.award_label:raise HTTPException(422,'荣誉名称不能为空')
+    new_label=data.award_label.strip()
+    if not new_label:raise HTTPException(422,'荣誉名称不能为空')
+    previous_label=entry.award_label or ''
+    entry.award_label=new_label
+    if previous_label != new_label:
+        pet=db.get(Pet,entry.pet_id)
+        db.add(Notification(user_id=entry.user_id,message=f'恭喜！你的宠物「{pet.name if pet else "宠物"}」在活动「{challenge.title}」获得「{new_label}」荣誉。'))
+        db.add(Growth(pet_id=entry.pet_id,title='获得活动荣誉',content=f'在「{challenge.title}」中获得「{new_label}」。'))
     audit(db,user,'challenge.award:'+entry.id);db.commit()
     return _entry_view(db,entry,_counts(db,challenge_id))
 

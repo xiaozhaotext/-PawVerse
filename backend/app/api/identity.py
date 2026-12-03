@@ -91,3 +91,14 @@ def reset_password(data:PasswordResetInput,db:Session=Depends(db_session)):
             reset_file.unlink()
     except OSError: pass
     return {'success':True,'message':'密码重置成功，请使用新密码重新登录。'}
+
+@router.get('/achievements')
+def achievements(user:User=Depends(current_user),db:Session=Depends(db_session)):
+    rows=(db.query(ChallengeEntry,Challenge,Pet)
+        .join(Challenge,ChallengeEntry.challenge_id==Challenge.id)
+        .join(Pet,ChallengeEntry.pet_id==Pet.id)
+        .filter(ChallengeEntry.user_id==user.id,ChallengeEntry.award_label!='',Challenge.status=='results_published')
+        .order_by(ChallengeEntry.created_at.desc()).all())
+    return [{'id':entry.id,'award_label':entry.award_label,'challenge_id':challenge.id,
+        'challenge_title':challenge.title,'pet_id':pet.id,'pet_name':pet.name,
+        'created_at':entry.created_at.isoformat()} for entry,challenge,pet in rows]

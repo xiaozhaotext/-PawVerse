@@ -115,11 +115,23 @@ def main():
             'entry_id':entry_id,'award_label':'人气作品'
         }),headers={'Content-Type':'application/json'})
         assert award_response.status==200,award_response.text()
+        repeat_award=page.request.post(BASE+'/api/admin/challenges/'+challenge['id']+'/awards',data=json.dumps({
+            'entry_id':entry_id,'award_label':'人气作品'
+        }),headers={'Content-Type':'application/json'})
+        assert repeat_award.status==200,repeat_award.text()
         result_response=page.request.post(BASE+'/api/admin/challenges/'+challenge['id']+'/publish-results')
         assert result_response.status==200,result_response.text()
         assert result_response.json()['status']=='results_published'
         page.reload();page.get_by_text('人气作品').wait_for()
         page.screenshot(path=str(SHOTS/'05-community-challenge.png'),full_page=True)
+        participant_page.goto(BASE+'/profile')
+        participant_page.get_by_role('heading',name='我的荣誉').wait_for()
+        participant_page.get_by_text('人气作品',exact=True).wait_for()
+        assert participant_page.request.get(BASE+'/api/achievements').status==200
+        notices=participant_page.request.get(BASE+'/api/notifications').json()
+        assert sum('人气作品' in n['message'] for n in notices)==1
+        growth=participant_page.request.get(BASE+'/api/pets/'+participant_pet_id+'/notes/growth').json()
+        assert any(x['title']=='获得活动荣誉' for x in growth)
         participant_context.close()
 
         page.set_viewport_size({'width':390,'height':844})
