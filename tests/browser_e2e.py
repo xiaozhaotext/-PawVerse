@@ -99,6 +99,11 @@ def main():
             'entry_id':entry_id,'award_label':'人气作品'
         }),headers={'Content-Type':'application/json'})
         assert award_response.status==200,award_response.text()
+        # Repeating the same award is idempotent: no duplicate winner notification.
+        repeat_award=page.request.post(BASE+'/api/admin/challenges/'+challenge['id']+'/awards',data=json.dumps({
+            'entry_id':entry_id,'award_label':'人气作品'
+        }),headers={'Content-Type':'application/json'})
+        assert repeat_award.status==200,repeat_award.text()
         result_response=page.request.post(BASE+'/api/admin/challenges/'+challenge['id']+'/publish-results')
         assert result_response.status==200,result_response.text()
         assert result_response.json()['status']=='results_published'
