@@ -14,8 +14,9 @@ const router=createRouter({history:createWebHistory(),routes:[
  {path:'/pets/:id',component:()=>import('../pages/PetDetail.vue'),meta:{auth:true}},
  {path:'/pets/:id/:section',component:()=>import('../pages/PetDetail.vue'),meta:{auth:true}},
  {path:'/profile',component:()=>import('../pages/Profile.vue'),meta:{auth:true}},
- {path:'/challenges',component:Challenges,meta:{auth:true}},
- {path:'/challenges/:id',component:ChallengeDetail,meta:{auth:true}},
+ {path:'/challenges',component:Challenges},
+ {path:'/share/challenges/:id',component:ChallengeDetail},
+ {path:'/challenges/:id',component:ChallengeDetail},
  {path:'/admin',component:Admin,meta:{auth:true,admin:true}},
  {path:'/:pathMatch(.*)*',redirect:'/dashboard'}]})
 router.beforeEach(async to=>{const session=useSession();if(!session.loaded)await session.refresh();if(to.meta.auth&&!session.user)return '/login';})
