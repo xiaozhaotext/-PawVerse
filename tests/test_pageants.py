@@ -134,8 +134,11 @@ def test_pageant_full_online_lifecycle_and_pet_honor_archive(client):
 
     honors=client.get(f'/api/pets/{pet_id}/honors')
     assert honors.status_code==200,honors.text
-    assert len(honors.json())==1
-    assert honors.json()[0]['label']=='春日人气萌宠'
+    official_awards=[item for item in honors.json() if item.get('type')=='award']
+    pageant_milestones=[item for item in honors.json() if item.get('type')=='pageant']
+    assert len(official_awards)==1
+    assert official_awards[0]['label']=='春日人气萌宠'
+    assert any(item['label']=='线上选美参赛' for item in pageant_milestones)
     published_public=client.get(f'/api/pageants/{pageant_id}')
     assert published_public.json()['entries'][0]['award_label']=='春日人气萌宠'
     wall=client.get('/api/honors/wall')
