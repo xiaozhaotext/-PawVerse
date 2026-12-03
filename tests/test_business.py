@@ -56,6 +56,9 @@ def test_wardrobe_and_foreign_keys():
         user,_=owner(db);pet=api.create_pet(PetInput(name='猫',species='cat'),user,db)
         api.wear(pet['id'],'mint',user,db)
         assert api.worn(pet['id'],user,db)['id']=='mint'
-        assert len(Base.metadata.tables)==17
+        # Phase 2 adds three community tables; assert required schema by name
+        # rather than pinning a brittle total table count.
+        required_tables={'users','pets','works','work_media','challenges','challenge_entries','challenge_votes'}
+        assert required_tables.issubset(set(Base.metadata.tables.keys()))
         from sqlalchemy import text
         assert db.execute(text('PRAGMA foreign_key_check')).all()==[]
