@@ -118,7 +118,9 @@ def test_pageant_full_online_lifecycle_and_pet_honor_archive(client):
         assert not_public.json()['entries'][0]['award_label']==''
         with Session() as db:
             assert db.query(EventAward).filter_by(challenge_entry_id=entry_id).count()==0
-            assert db.query(Growth).filter_by(pet_id=pet_id,title='获得活动荣誉').count()==0
+            pending_growth=db.query(Growth).filter_by(pet_id=pet_id,title='获得活动荣誉').all()
+            assert len(pending_growth)==1
+            assert '春日人气萌宠' in pending_growth[0].content
         score=admin_client.post(f'/api/admin/pageants/{pageant_id}/scores',json={'entry_id':entry_id,'score':90,'comment':'毛色与气质表现'})
         assert score.status_code==200,score.text
         ranked=admin_client.get(f'/api/pageants/{pageant_id}').json()['entries'][0]
