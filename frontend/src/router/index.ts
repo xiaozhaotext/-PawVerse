@@ -13,12 +13,16 @@ import Marathons from '../pages/Marathons.vue'
 import Shop from '../pages/Shop.vue'
 import MemorialServiceLeads from '../pages/MemorialServiceLeads.vue'
 import AdminMemorialLeads from '../pages/AdminMemorialLeads.vue'
+import MemorialPage from '../pages/MemorialPage.vue'
 const router=createRouter({history:createWebHistory(),routes:[
  {path:'/',component:Welcome}, {path:'/login',component:Auth},{path:'/register',component:Auth},
  {path:'/dashboard',component:Pets,meta:{auth:true}},{path:'/pets',component:Pets,meta:{auth:true}},
  {path:'/pets/new',component:PetEditor,meta:{auth:true}},
  {path:'/pets/:id',component:()=>import('../pages/PetDetail.vue'),meta:{auth:true}},
  {path:'/pets/:id/:section',component:()=>import('../pages/PetDetail.vue'),meta:{auth:true}},
+ {path:'/pets/:petId/memorial',component:MemorialPage,meta:{auth:true}},
+ {path:'/memorials/share/:token',component:MemorialPage},
+ {path:'/memorials/:pageId',component:MemorialPage},
  {path:'/profile',component:()=>import('../pages/Profile.vue'),meta:{auth:true}},
  {path:'/challenges',component:Challenges},
  {path:'/pageants',component:Pageants},
