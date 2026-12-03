@@ -22,6 +22,7 @@ const router=createRouter({history:createWebHistory(),routes:[
  {path:'/pets/:id/:section',component:()=>import('../pages/PetDetail.vue'),meta:{auth:true}},
  {path:'/pets/:petId/memorial',component:MemorialPage,meta:{auth:true}},
  {path:'/memorials/share/:token',component:MemorialPage},
+ {path:'/memorials/manage/:managePageId',component:MemorialPage,meta:{auth:true}},
  {path:'/memorials/:pageId',component:MemorialPage},
  {path:'/profile',component:()=>import('../pages/Profile.vue'),meta:{auth:true}},
  {path:'/challenges',component:Challenges},
