@@ -148,7 +148,13 @@ def test_challenge_migrates_to_event_and_public_assist_is_exposure_only(client):
             'voting_starts_at':(now+timedelta(hours=1)).isoformat(),
             'voting_ends_at':(now+timedelta(days=1)).isoformat(),
         }
-        assert public.patch(f'/api/admin/events/{eid}/windows',json=future_window).status_code in (401,403)
+        admin_override=app.dependency_overrides.pop(admin,None)
+        try:
+            unauthorized=public.patch(f'/api/admin/events/{eid}/windows',json=future_window)
+            assert unauthorized.status_code in (401,403)
+        finally:
+            if admin_override is not None:
+                app.dependency_overrides[admin]=admin_override
         configured=client.patch(f'/api/admin/events/{eid}/windows',json=future_window)
         assert configured.status_code==200,configured.text
         outside=voter.post(f'/api/challenges/{cid}/votes',json={'entry_id':entry_id},headers={'X-Device-ID':'voter-device-0001'})
