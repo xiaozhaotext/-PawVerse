@@ -38,7 +38,7 @@ async function suspend(u:any){
  try{await api('/admin/users/'+u.id+'/status',{method:'POST',body:JSON.stringify({suspended:!u.suspended})});u.suspended=!u.suspended;success.value='用户状态已更新'}
  catch(e:any){error.value=e.message}
 }
-async function claimAdmin(){claiming.value=true;error.value='';try{await api('/admin/claim',{method:'POST',body:JSON.stringify({setup_code:setupCode.value})});setupCode.value='';needsAdmin.value=false;success.value='管理员初始化成功';await load()}catch(e:any){error.value=e.message}finally{claiming.value=false}}
+async function claimAdmin(){claiming.value=true;error.value='';try{await api('/admin/claim',{method:'POST',body:JSON.stringify({setup_code:setupCode.value})});setupCode.value='';needsAdmin.value=false;success.value='管理员初始化成功';window.location.reload()}catch(e:any){error.value=e.message}finally{claiming.value=false}}
 function hasAwardTarget(item:any){return item.entries.some((entry:any)=>entry.id===awardEntryId.value)}
 function select(id:string){tab.value=id;query.value='';load()}
 onMounted(load)
