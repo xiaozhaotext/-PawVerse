@@ -110,6 +110,7 @@ def test_pageant_full_online_lifecycle_and_pet_honor_archive(client):
     try:
         ended=admin_client.post(f"/api/admin/events/{pageant['event_id']}/transition",json={'to_status':'ended','note':'投票结束'})
         assert ended.status_code==200,ended.text
+        # P1 contract: awards can only be assigned after voting closes, before publication.
         award_before=admin_client.post(f'/api/admin/challenges/{pageant_id}/awards',json={'entry_id':entry_id,'award_label':'春日人气萌宠'})
         assert award_before.status_code==200,award_before.text
         not_public=client.get(f'/api/pageants/{pageant_id}')
