@@ -42,3 +42,29 @@ def test_event_template_sop_watermark_attribution(client):
         assert report.status_code==200 and report.json()[0]['counts']['visit']==1
     finally:
         app.dependency_overrides.pop(admin,None)
+
+
+def test_unpublished_award_change_replaces_timeline_projection(client):
+    user=_admin_user(client)
+    from app.main import app
+    from app.models import Pet,Work,WorkMedia,Challenge,ChallengeEntry,Notification,Growth
+    from datetime import datetime,timezone,timedelta
+    app.dependency_overrides[admin]=lambda: user
+    try:
+        with Session() as db:
+            pet=Pet(user_id=user.id,name='团子',species='cat');db.add(pet);db.flush()
+            work=Work(pet_id=pet.id,title='春日造型');db.add(work);db.flush()
+            db.add(WorkMedia(work_id=work.id,path='fixture.png'))
+            challenge=Challenge(title='测试活动',description='',rules='',starts_at=(datetime.now(timezone.utc)-timedelta(days=2)).isoformat(),ends_at=(datetime.now(timezone.utc)-timedelta(days=1)).isoformat(),status='closed',created_by=user.id);db.add(challenge);db.flush()
+            entry=ChallengeEntry(challenge_id=challenge.id,user_id=user.id,pet_id=pet.id,work_id=work.id,caption='');db.add(entry);db.commit()
+            challenge_id=challenge.id;entry_id=entry.id;pet_id=pet.id
+        first=client.post(f'/api/admin/challenges/{challenge_id}/awards',json={'entry_id':entry_id,'award_label':'人气奖'})
+        second=client.post(f'/api/admin/challenges/{challenge_id}/awards',json={'entry_id':entry_id,'award_label':'最佳创意奖'})
+        assert first.status_code==200 and second.status_code==200
+        with Session() as db:
+            notices=db.query(Notification).filter_by(user_id=user.id).all()
+            growth=db.query(Growth).filter_by(pet_id=pet_id,title='获得活动荣誉').all()
+            assert len(notices)==1 and '最佳创意奖' in notices[0].message and '人气奖' not in notices[0].message
+            assert len(growth)==1 and '最佳创意奖' in growth[0].content and '人气奖' not in growth[0].content
+    finally:
+        app.dependency_overrides.pop(admin,None)
