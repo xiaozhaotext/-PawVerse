@@ -17,7 +17,19 @@ def main():
         page.get_by_label('邮箱').fill(email)
         page.get_by_label('密码').fill('PawVerseTest123')
         page.get_by_role('button',name='注册并进入').click()
-        page.wait_for_url('**/dashboard');page.get_by_role('link',name='创建第一只宠物').click()
+        page.wait_for_url('**/dashboard')
+        # P0: claim the single first administrator with the one-time local credential.
+        setup_file=Path(os.environ['PAW_STORAGE']).parent/'admin-setup.txt'
+        assert setup_file.exists(), 'first-admin setup credential was not generated'
+        page.get_by_role('link',name='初始化管理后台').click()
+        page.get_by_label('管理员初始化码').fill(setup_file.read_text('utf-8').strip())
+        page.get_by_role('button',name='设为平台管理员').click()
+        page.get_by_role('heading',name='数据总览').wait_for(timeout=15000)
+        assert not setup_file.exists(), 'one-time admin credential was not removed after claim'
+        page.screenshot(path=str(SHOTS/'00-admin-bootstrap.png'),full_page=True)
+        assert page.request.get(BASE+'/api/admin/me').status==200
+        page.goto(BASE+'/dashboard')
+        page.get_by_role('link',name='添加宠物').click()
         page.get_by_label('它叫什么名字？').fill('豆包')
         page.get_by_label('它的小性格').fill('喜欢晒太阳，也喜欢和你玩')
         page.get_by_role('button',name='创建专属数字身份').click()
@@ -72,6 +84,10 @@ def main():
         participant_page.get_by_label('密码').fill('PawVerseTest123')
         participant_page.get_by_role('button',name='注册并进入').click()
         participant_page.wait_for_url('**/dashboard')
+        assert participant_page.get_by_role('link',name='初始化管理后台').count()==0, 'ordinary user must not see a bootstrap entry after admin initialization'
+        participant_page.goto(BASE+'/admin')
+        participant_page.get_by_role('heading',name='管理员初始化已关闭').wait_for()
+        assert participant_page.get_by_label('管理员初始化码').count()==0, 'closed bootstrap screen must not expose a claim form'
         participant_pet=participant_page.request.post(BASE+'/api/pets',data=json.dumps({'name':'春日团子','species':'cat'}),headers={'Content-Type':'application/json'})
         assert participant_pet.status==201,participant_pet.text()
         participant_pet_id=participant_pet.json()['id']
@@ -99,7 +115,6 @@ def main():
             'entry_id':entry_id,'award_label':'人气作品'
         }),headers={'Content-Type':'application/json'})
         assert award_response.status==200,award_response.text()
-        # Repeating the same award is idempotent: no duplicate winner notification.
         repeat_award=page.request.post(BASE+'/api/admin/challenges/'+challenge['id']+'/awards',data=json.dumps({
             'entry_id':entry_id,'award_label':'人气作品'
         }),headers={'Content-Type':'application/json'})
@@ -111,7 +126,7 @@ def main():
         page.screenshot(path=str(SHOTS/'05-community-challenge.png'),full_page=True)
         participant_page.goto(BASE+'/profile')
         participant_page.get_by_role('heading',name='我的荣誉').wait_for()
-        participant_page.get_by_text('人气作品', exact=True).wait_for()
+        participant_page.get_by_text('人气作品',exact=True).wait_for()
         assert participant_page.request.get(BASE+'/api/achievements').status==200
         notices=participant_page.request.get(BASE+'/api/notifications').json()
         assert sum('人气作品' in n['message'] for n in notices)==1

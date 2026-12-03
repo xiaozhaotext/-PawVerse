@@ -109,7 +109,6 @@ def assign_award(challenge_id:str,data:ChallengeAwardInput,user=Depends(admin),d
     previous_label=entry.award_label or ''
     entry.award_label=new_label
     if previous_label != new_label:
-        participant=db.get(User,entry.user_id)
         pet=db.get(Pet,entry.pet_id)
         db.add(Notification(user_id=entry.user_id,message=f'恭喜！你的宠物「{pet.name if pet else "宠物"}」在活动「{challenge.title}」获得「{new_label}」荣誉。'))
         db.add(Growth(pet_id=entry.pet_id,title='获得活动荣誉',content=f'在「{challenge.title}」中获得「{new_label}」。'))
