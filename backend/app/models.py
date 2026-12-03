@@ -231,6 +231,7 @@ class MarathonCheckin(Row, Base):
     participant_id=Column(ForeignKey('marathon_participants.id',ondelete='CASCADE'),nullable=False,index=True)
     checkin_date=Column(String(10),nullable=False)
     distance_m=Column(Integer,nullable=False)
+    photo_id=Column(ForeignKey('pet_photos.id',ondelete='RESTRICT'),nullable=True,index=True)
     source=Column(String(24),nullable=False,default='manual')
     note=Column(String(300),nullable=False,default='')
     __table_args__=(UniqueConstraint('participant_id','checkin_date',name='uq_marathon_checkin_day'),)
