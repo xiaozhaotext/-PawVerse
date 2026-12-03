@@ -86,7 +86,7 @@ def test_online_marathon_registration_checkin_completion_and_certificate(client)
     assert checkin.json()['progress']['progress_percent']==100
     assert checkin.json()['progress']['status']=='completed'
     repeated=client.post(f'/api/marathons/{marathon_id}/checkins',json={
-        'checkin_date':today,'distance_m':1000
+        'checkin_date':today,'distance_m':1000,'photo_id':photo_id
     })
     assert repeated.status_code==409
     certificate=client.get(f'/api/marathons/{marathon_id}/certificate')
