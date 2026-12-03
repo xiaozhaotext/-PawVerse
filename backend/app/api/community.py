@@ -110,8 +110,18 @@ def assign_award(challenge_id:str,data:ChallengeAwardInput,user=Depends(admin),d
     entry.award_label=new_label
     if previous_label != new_label:
         pet=db.get(Pet,entry.pet_id)
-        db.add(Notification(user_id=entry.user_id,message=f'恭喜！你的宠物「{pet.name if pet else "宠物"}」在活动「{challenge.title}」获得「{new_label}」荣誉。'))
-        db.add(Growth(pet_id=entry.pet_id,title='获得活动荣誉',content=f'在「{challenge.title}」中获得「{new_label}」。'))
+        # Before publication an award is a mutable draft decision. Replace its
+        # pending timeline projections in place so obsolete labels never remain.
+        old_notice=f'恭喜！你的宠物「{pet.name if pet else "宠物"}」在活动「{challenge.title}」获得「{previous_label}」荣誉。'
+        notice=db.query(Notification).filter_by(user_id=entry.user_id,message=old_notice).order_by(Notification.created_at.desc()).first() if previous_label else None
+        new_notice=f'恭喜！你的宠物「{pet.name if pet else "宠物"}」在活动「{challenge.title}」获得「{new_label}」荣誉。'
+        if notice: notice.message=new_notice
+        else: db.add(Notification(user_id=entry.user_id,message=new_notice))
+        old_growth=f'在「{challenge.title}」中获得「{previous_label}」。'
+        growth=db.query(Growth).filter_by(pet_id=entry.pet_id,title='获得活动荣誉',content=old_growth).order_by(Growth.created_at.desc()).first() if previous_label else None
+        new_growth=f'在「{challenge.title}」中获得「{new_label}」。'
+        if growth: growth.content=new_growth
+        else: db.add(Growth(pet_id=entry.pet_id,title='获得活动荣誉',content=new_growth))
     audit(db,user,'challenge.award:'+entry.id);db.commit()
     return _entry_view(db,entry,_counts(db,challenge_id))
 
