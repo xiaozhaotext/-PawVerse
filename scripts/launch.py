@@ -18,7 +18,7 @@ def main():
                 if health.get('app')=='pawverse':webbrowser.open('http://127.0.0.1:8766');return
             except Exception:pass
             raise RuntimeError('Port 8766 is occupied. Stop the conflicting service before starting PawVerse.')
-    if not PY.exists():run([sys.executable,'-m','venv','.venv'])
+    if not PY.exists():run([sys.executable,'-m','venv','--without-pip','.venv'])
     check=subprocess.run([str(PY),'-c','import fastapi,sqlalchemy,alembic,PIL'],capture_output=True)
     if check.returncode:
         lock=ROOT/'backend'/'requirements.lock.txt'

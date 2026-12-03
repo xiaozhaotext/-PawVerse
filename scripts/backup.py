@@ -2,6 +2,7 @@
 import sqlite3, zipfile, json, socket
 from datetime import datetime
 from pathlib import Path
+from contextlib import closing
 ROOT=Path(__file__).resolve().parents[1]
 STORAGE=ROOT/'storage'
 def backup():
@@ -10,7 +11,7 @@ def backup():
     snapshot=out/('snapshot-'+stamp+'.db')
     source=STORAGE/'pawverse.db'
     if not source.exists():raise SystemExit('No database to back up')
-    with sqlite3.connect(source) as src,sqlite3.connect(snapshot) as dst:src.backup(dst)
+    with closing(sqlite3.connect(source)) as src,closing(sqlite3.connect(snapshot)) as dst:src.backup(dst)
     target=out/('PawVerse-'+stamp+'.zip')
     with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED) as z:
         z.write(snapshot,'storage/pawverse.db')

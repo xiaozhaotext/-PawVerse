@@ -21,8 +21,8 @@ def main():
         page.get_by_label('它叫什么名字？').fill('豆包')
         page.get_by_label('它的小性格').fill('喜欢晒太阳，也喜欢和你玩')
         page.get_by_role('button',name='创建专属数字身份').click()
-        page.wait_for_url('**/pets/*');pet_id=page.url.split('/')[-1]
         page.get_by_role('heading',name='豆包的小宇宙').wait_for()
+        pet_id=page.url.split('/')[-1]
         page.screenshot(path=str(SHOTS/'01-pet-profile.png'),full_page=True)
         page.get_by_role('link',name='照片与识别').click()
         from PIL import Image
@@ -55,7 +55,7 @@ def main():
         page.set_viewport_size({'width':390,'height':844})
         page.screenshot(path=str(SHOTS/'04-memories-mobile.png'),full_page=True)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Mobile horizontal overflow'
-        page.get_by_role('link',name='个人中心',exact=True).click()
+        page.locator('nav a[href="/profile"]').click()
         page.get_by_role('button',name='退出登录').click();page.wait_for_url('**/login')
         page.get_by_label('邮箱').fill(email);page.get_by_label('密码').fill('PawVerseTest123')
         page.get_by_role('button',name='登录',exact=True).click();page.wait_for_url('**/dashboard')
