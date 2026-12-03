@@ -62,6 +62,13 @@ class AttributionInput(BaseModel):
     action:str=Field(pattern='^(visit|signup|submit|vote|share)$')
     idempotency_key:str=Field(min_length=8,max_length=64)
 
+@router.get('/admin/events')
+def admin_list_events(user=Depends(admin),db:Session=Depends(db_session)):
+    rows=db.query(Event).order_by(Event.created_at.desc()).all()
+    result=[_event_view(db,row) for row in rows]
+    db.commit()
+    return result
+
 @router.get('/events')
 def list_events(user=Depends(current_user),db:Session=Depends(db_session)):
     rows=db.query(Event).filter(Event.status=='published').order_by(Event.starts_at.desc()).all()
