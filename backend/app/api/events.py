@@ -5,7 +5,7 @@ from fastapi import Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
 from .deps import *
 from .admin import admin
-from ..models import EventTemplate, Event, EventStage, EventWatermark, EventAttribution, EventTransition, Challenge
+from ..models import EventTemplate, Event, EventStage, EventWatermark, EventAttribution, EventTransition, Challenge, ChallengeEntry, Pet, Work, Growth, Notification, EventAward, WorkEventTag
 
 router = APIRouter()
 STAGE_BLUEPRINT = [
@@ -114,6 +114,23 @@ def create_event(data:EventCreateInput,user=Depends(admin),db:Session=Depends(db
         db.add(EventStage(event_id=row.id,stage_key=stage['key'],label=stage['label'],starts_at=start+timedelta(days=stage['start_day']),ends_at=start+timedelta(days=stage['end_day']),status='pending'))
     audit(db,user,'event.create:'+row.id);db.commit();db.refresh(row);return _event_view(db,row)
 
+def _archive_legacy_challenge(db,event,user,challenge):
+    for entry in db.query(ChallengeEntry).filter_by(challenge_id=challenge.id).all():
+        pet=db.get(Pet,entry.pet_id)
+        work=db.get(Work,entry.work_id)
+        completion=f'完成活动「{challenge.title}」，作品「{work.title if work else "参赛作品"}」已收录。'
+        if not db.query(Growth).filter_by(pet_id=entry.pet_id,title='活动完赛',content=completion).first():
+            db.add(Growth(pet_id=entry.pet_id,title='活动完赛',content=completion))
+        if work and not db.query(WorkEventTag).filter_by(work_id=work.id,event_id=event.id).first():
+            db.add(WorkEventTag(work_id=work.id,event_id=event.id,tag='活动：'+challenge.title))
+        if entry.award_label:
+            award=db.query(EventAward).filter_by(challenge_entry_id=entry.id).first()
+            if not award:db.add(EventAward(event_id=event.id,challenge_entry_id=entry.id,label=entry.award_label,awarded_by=user.id))
+            else:award.label=entry.award_label
+            notice_text=f'恭喜！你的宠物「{pet.name if pet else "宠物"}」在活动「{challenge.title}」获得「{entry.award_label}」荣誉。'
+            if not db.query(Notification).filter_by(user_id=entry.user_id,message=notice_text).first():
+                db.add(Notification(user_id=entry.user_id,message=notice_text))
+
 def _transition(db,row,user,to_status,note=''):
     expected=TRANSITIONS.get(row.status)
     if expected!=to_status:
@@ -126,6 +143,7 @@ def _transition(db,row,user,to_status,note=''):
     legacy=db.query(Challenge).filter_by(id=row.legacy_challenge_id).first() if row.legacy_challenge_id else None
     if legacy:
         legacy.status={'draft':'draft','signup_open':'active','ongoing':'active','voting':'active','ended':'closed','results_published':'results_published'}[to_status]
+        if to_status=='results_published':_archive_legacy_challenge(db,row,user,legacy)
     active_stage=STAGE_FOR_STATUS.get(to_status)
     for stage in db.query(EventStage).filter_by(event_id=row.id).all():
         stage.status='completed' if to_status=='results_published' or (to_status=='ended' and stage.stage_key!='wrapup') else ('active' if stage.stage_key==active_stage else 'pending')
