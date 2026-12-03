@@ -17,7 +17,7 @@ with sqlite3.connect(db_path) as db:
 run('upgrade','head')
 with sqlite3.connect(db_path) as db:
     tables=len(db.execute("select name from sqlite_master where type='table'").fetchall())
-    assert tables==31, f'expected 30 business tables + alembic_version, got {tables}'
+    assert tables==35, f'expected 34 business tables + alembic_version, got {tables}'
     assert {'role','is_active'} <= {row[1] for row in db.execute('pragma table_info(users)')}
     assert db.execute("select count(*) from sqlite_master where type='index' and name='uq_users_single_super_admin'").fetchone()[0]==1
     assert not db.execute('pragma foreign_key_check').fetchall()
