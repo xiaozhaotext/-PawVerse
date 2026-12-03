@@ -7,7 +7,7 @@ from .deps import *
 from .admin import admin
 from ..models import EventTemplate, Event, EventStage, EventWatermark, EventAttribution
 
-router = APIRouter(prefix='/api')
+router = APIRouter()
 STAGE_BLUEPRINT = [
     ('warmup','预热报名',0,3),
     ('collection','作品征集',3,7),
