@@ -1,0 +1,6 @@
+<script setup lang="ts">
+import {reactive,ref} from 'vue';import {useRouter} from 'vue-router';import {api,json} from '../api/client.mjs'
+const router=useRouter(),form=reactive({name:'',species:'cat',color:'奶油色',personality:'',birthday:''}),error=ref(''),busy=ref(false)
+async function submit(){busy.value=true;try{const pet=await api('/pets',json('POST',form));router.push('/pets/'+pet.id)}catch(e:any){error.value=e.message}finally{busy.value=false}}
+</script>
+<template><section class="page-heading"><div><div class="eyebrow">A NEW CHAPTER</div><h1>欢迎小家伙入住</h1><p>每一个名字，都是一段故事的开始。</p></div></section><form class="panel editor" @submit.prevent="submit"><label>它叫什么名字？<input v-model="form.name" maxlength="80" required placeholder="例如：豆包"></label><label>小伙伴类型<select v-model="form.species"><option value="cat">猫咪</option><option value="dog">狗狗</option></select></label><div class="form-grid"><label>毛色<input v-model="form.color" maxlength="60"></label><label>生日（可选）<input type="date" v-model="form.birthday" :max="new Date().toISOString().slice(0,10)"></label></div><label>它的小性格<textarea v-model="form.personality" maxlength="200" placeholder="喜欢晒太阳，有点害羞，但很黏人…"></textarea></label><p class="error" v-if="error">{{error}}</p><div class="actions"><button :disabled="busy">{{busy?'正在建立身份…':'创建专属数字身份'}}</button><RouterLink to="/pets">返回</RouterLink></div></form></template>

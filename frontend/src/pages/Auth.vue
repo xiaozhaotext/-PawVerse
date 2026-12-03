@@ -1,0 +1,7 @@
+<script setup lang="ts">
+import {ref,computed} from 'vue';import {useRoute,useRouter} from 'vue-router';import {api,json} from '../api/client.mjs';import {useSession} from '../stores/session'
+const route=useRoute(),router=useRouter(),session=useSession(),email=ref(''),password=ref(''),name=ref(''),error=ref(''),busy=ref(false)
+const register=computed(()=>route.path==='/register')
+async function submit(){busy.value=true;error.value='';try{session.user=await api('/auth/'+(register.value?'register':'login'),json('POST',{email:email.value,password:password.value,name:name.value||'宠物家长'}));await router.push('/dashboard')}catch(e:any){error.value=e.message}finally{busy.value=false}}
+</script>
+<template><section class="auth-layout"><div><div class="eyebrow">WELCOME HOME</div><h1>故事，从这里<br>温柔地开始。</h1><p>陪伴不只是今天，<br>还有许多个一起长大的明天。</p></div><form class="panel auth-form" @submit.prevent="submit"><h2>{{register?'创建你的账号':'欢迎回家'}}</h2><label v-if="register">你的称呼<input v-model="name" required maxlength="80" autocomplete="nickname"></label><label>邮箱<input v-model="email" type="email" required autocomplete="email"></label><label>密码<input v-model="password" type="password" required minlength="8" maxlength="128" :autocomplete="register?'new-password':'current-password'"><small>至少 8 位字符</small></label><p v-if="error" class="error" role="alert">{{error}}</p><button :disabled="busy">{{busy?'正在处理…':register?'注册并进入':'登录'}}</button><RouterLink :to="register?'/login':'/register'">{{register?'已有账号？去登录':'还没有账号？创建账号'}} →</RouterLink></form></section></template>

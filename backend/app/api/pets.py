@@ -1,0 +1,31 @@
+from .deps import *
+
+@router.get('/pets')
+def pets(user:User=Depends(current_user),db:Session=Depends(db_session)):
+    return [view(p) for p in db.query(Pet).filter_by(user_id=user.id).order_by(Pet.created_at.desc())]
+
+@router.post('/pets',status_code=201)
+def create_pet(data:PetInput,user:User=Depends(current_user),db:Session=Depends(db_session)):
+    pet=Pet(user_id=user.id,**data.model_dump());db.add(pet);db.flush()
+    db.add(Growth(pet_id=pet.id,title='来到爪宇宙',content='数字身份建立，陪伴从这里开始。'))
+    audit(db,user,'pet.create');db.commit();return view(pet)
+
+@router.get('/pets/{pet_id}')
+def get_pet(pet_id:str,user:User=Depends(current_user),db:Session=Depends(db_session)):
+    return view(pet_owned(db,pet_id,user))
+
+@router.put('/pets/{pet_id}')
+def edit_pet(pet_id:str,data:PetInput,user:User=Depends(current_user),db:Session=Depends(db_session)):
+    pet=pet_owned(db,pet_id,user)
+    for k,v in data.model_dump().items():setattr(pet,k,v)
+    db.commit();return view(pet)
+
+@router.delete('/pets/{pet_id}')
+def delete_pet(pet_id:str,user:User=Depends(current_user),db:Session=Depends(db_session)):
+    pet=pet_owned(db,pet_id,user)
+    files=[p.path for p in db.query(Photo).filter_by(pet_id=pet_id)]
+    files += [v.path for v in db.query(ModelVersion).join(PetModel,ModelVersion.model_id==PetModel.id).filter(PetModel.pet_id==pet_id,ModelVersion.source=='upload')]
+    files += [m.path for m in db.query(WorkMedia).join(Work,WorkMedia.work_id==Work.id).filter(Work.pet_id==pet_id)]
+    db.delete(pet);audit(db,user,'pet.delete');db.commit()
+    for p in files:(STORAGE/p).unlink(missing_ok=True)
+    return {'ok':True}

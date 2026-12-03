@@ -1,0 +1,15 @@
+.venv/
+.wheel-cache/
+.npm-cache/
+.reference-tools/
+.test-data/
+.pytest_cache/
+__pycache__/
+*.pyc
+node_modules/
+storage/
+backups/
+references/
+.env
+*.log
+dist-packages/
