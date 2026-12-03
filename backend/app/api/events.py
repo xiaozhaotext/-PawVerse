@@ -1,0 +1,143 @@
+import json, secrets, hashlib
+from datetime import datetime, timedelta, timezone
+from pydantic import BaseModel, Field, model_validator
+from fastapi import Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
+from .deps import *
+from .admin import admin
+from ..models import EventTemplate, Event, EventStage, EventWatermark, EventAttribution
+
+router = APIRouter(prefix='/api')
+STAGE_BLUEPRINT = [
+    ('warmup','预热报名',0,3),
+    ('collection','作品征集',3,7),
+    ('amplification','投票扩散',7,11),
+    ('wrapup','颁奖入库复盘',11,14),
+]
+
+def _utc(value):
+    if value.tzinfo is None: return value.replace(tzinfo=timezone.utc).astimezone(timezone.utc).replace(tzinfo=None)
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+def _stage_status(row, now):
+    if now < row.starts_at: return 'pending'
+    if now < row.ends_at: return 'active'
+    return 'completed'
+
+def _event_view(db, event):
+    now=datetime.now(timezone.utc).replace(tzinfo=None)
+    stages=db.query(EventStage).filter_by(event_id=event.id).order_by(EventStage.starts_at).all()
+    stage_data=[]
+    for stage in stages:
+        state=_stage_status(stage,now)
+        if stage.status != state:
+            stage.status=state
+        stage_data.append({**view(stage),'status':state})
+    db.flush()
+    current=next((x for x in stage_data if x['status']=='active'),None)
+    return {**view(event),'current_stage':current['stage_key'] if current else ('completed' if stage_data and all(x['status']=='completed' for x in stage_data) else 'pending'),'stages':stage_data}
+
+class TemplateInput(BaseModel):
+    name:str=Field(min_length=2,max_length=100)
+    category:str=Field(default='community',max_length=40)
+    duration_days:int=Field(default=14,ge=1,le=90)
+    watermark_enabled:bool=True
+
+class EventCreateInput(BaseModel):
+    template_id:str=Field(min_length=1,max_length=36)
+    title:str=Field(min_length=2,max_length=120)
+    description:str=Field(default='',max_length=2000)
+    starts_at:datetime
+    @model_validator(mode='after')
+    def validate_start(self):
+        if _utc(self.starts_at) < datetime.now(timezone.utc).replace(tzinfo=None)-timedelta(minutes=1):
+            raise ValueError('活动开始时间不能早于当前时间')
+        return self
+
+class WatermarkInput(BaseModel):
+    owner_user_id:str=Field(min_length=1,max_length=36)
+    target_url:str=Field(min_length=1,max_length=500)
+
+class AttributionInput(BaseModel):
+    action:str=Field(pattern='^(visit|signup|submit|vote|share)$')
+    idempotency_key:str=Field(min_length=8,max_length=64)
+
+@router.get('/events')
+def list_events(user=Depends(current_user),db:Session=Depends(db_session)):
+    rows=db.query(Event).filter(Event.status=='published').order_by(Event.starts_at.desc()).all()
+    result=[_event_view(db,row) for row in rows]
+    db.commit()
+    return result
+
+@router.get('/events/{event_id}')
+def event_detail(event_id:str,user=Depends(current_user),db:Session=Depends(db_session)):
+    row=db.get(Event,event_id)
+    if not row or row.status!='published': raise HTTPException(404,'活动不存在')
+    result=_event_view(db,row);db.commit();return result
+
+@router.get('/admin/event-templates')
+def list_templates(user=Depends(admin),db:Session=Depends(db_session)):
+    return [view(x) for x in db.query(EventTemplate).filter_by(is_active=True).order_by(EventTemplate.created_at.desc()).all()]
+
+@router.post('/admin/event-templates',status_code=201)
+def create_template(data:TemplateInput,user=Depends(admin),db:Session=Depends(db_session)):
+    # 14-day operating SOP: warm-up, collection, amplification, wrap-up.
+    duration=data.duration_days
+    if duration==14: blueprint=STAGE_BLUEPRINT
+    else:
+        a=max(1,round(duration*3/14));b=max(a+1,round(duration*7/14));c=max(b+1,round(duration*11/14))
+        blueprint=[('warmup','预热报名',0,a),('collection','作品征集',a,b),('amplification','投票扩散',b,c),('wrapup','颁奖入库复盘',c,duration)]
+    stages=[{'key':key,'label':label,'start_day':start,'end_day':end} for key,label,start,end in blueprint]
+    row=EventTemplate(name=data.name,category=data.category,duration_days=duration,stages_json=json.dumps(stages,ensure_ascii=False),watermark_enabled=data.watermark_enabled)
+    db.add(row);db.commit();db.refresh(row);return view(row)
+
+@router.post('/admin/events',status_code=201)
+def create_event(data:EventCreateInput,user=Depends(admin),db:Session=Depends(db_session)):
+    template=db.get(EventTemplate,data.template_id)
+    if not template or not template.is_active: raise HTTPException(404,'活动模板不存在')
+    start=_utc(data.starts_at);end=start+timedelta(days=template.duration_days)
+    row=Event(template_id=template.id,title=data.title,description=data.description,status='draft',starts_at=start,ends_at=end,created_by=user.id)
+    db.add(row);db.flush()
+    for stage in json.loads(template.stages_json):
+        db.add(EventStage(event_id=row.id,stage_key=stage['key'],label=stage['label'],starts_at=start+timedelta(days=stage['start_day']),ends_at=start+timedelta(days=stage['end_day']),status='pending'))
+    audit(db,user,'event.create:'+row.id);db.commit();db.refresh(row);return _event_view(db,row)
+
+@router.post('/admin/events/{event_id}/publish')
+def publish_event(event_id:str,user=Depends(admin),db:Session=Depends(db_session)):
+    row=db.get(Event,event_id)
+    if not row: raise HTTPException(404,'活动不存在')
+    if row.status!='draft': raise HTTPException(409,'只有草稿活动可以发布')
+    if not db.query(EventStage).filter_by(event_id=row.id).count(): raise HTTPException(409,'活动阶段尚未配置')
+    row.status='published';audit(db,user,'event.publish:'+row.id);db.commit();return _event_view(db,row)
+
+@router.post('/admin/events/{event_id}/watermarks',status_code=201)
+def create_watermark(event_id:str,data:WatermarkInput,user=Depends(admin),db:Session=Depends(db_session)):
+    event=db.get(Event,event_id)
+    if not event: raise HTTPException(404,'活动不存在')
+    template=db.get(EventTemplate,event.template_id) if event.template_id else None
+    if template and not template.watermark_enabled: raise HTTPException(409,'该模板未启用水印回流')
+    if not db.get(User,data.owner_user_id): raise HTTPException(404,'推广用户不存在')
+    code=secrets.token_urlsafe(12).replace('-','').replace('_','')[:16]
+    row=EventWatermark(event_id=event.id,code=code,owner_user_id=data.owner_user_id,target_url=data.target_url)
+    db.add(row);audit(db,user,'event.watermark:'+event.id);db.commit();db.refresh(row)
+    return {**view(row),'share_url':f'/events/{event.id}?wm={code}'}
+
+@router.post('/events/w/{code}/track',status_code=201)
+def track_watermark(code:str,data:AttributionInput,db:Session=Depends(db_session)):
+    watermark=db.query(EventWatermark).filter_by(code=code,is_active=True).first()
+    if not watermark: raise HTTPException(404,'推广链接不存在或已停用')
+    # Store only the event action and an opaque idempotency key; never accept PII.
+    digest=hashlib.sha256(data.idempotency_key.encode()).hexdigest()
+    row=EventAttribution(event_id=watermark.event_id,watermark_id=watermark.id,action=data.action,idempotency_key=digest)
+    db.add(row)
+    try: db.commit()
+    except IntegrityError:
+        db.rollback()
+        return {'success':True,'duplicate':True}
+    return {'success':True,'duplicate':False}
+
+@router.get('/admin/events/{event_id}/attribution')
+def event_attribution(event_id:str,user=Depends(admin),db:Session=Depends(db_session)):
+    if not db.get(Event,event_id): raise HTTPException(404,'活动不存在')
+    rows=db.query(EventWatermark).filter_by(event_id=event_id).all()
+    return [{'code':w.code,'owner_user_id':w.owner_user_id,'counts':{action:db.query(EventAttribution).filter_by(watermark_id=w.id,action=action).count() for action in ('visit','signup','submit','vote','share')}} for w in rows]
