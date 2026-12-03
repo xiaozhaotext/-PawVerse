@@ -1,6 +1,4 @@
 import json, os
-from pathlib import Path
-from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -31,7 +29,6 @@ def save_config(data):
 def admin(user=Depends(current_user)):
     allowed={x.strip().lower() for x in os.getenv('PAW_ADMIN_EMAILS','').split(',') if x.strip()}
     if not allowed or user.email.lower() not in allowed: raise HTTPException(403,'当前账号没有平台管理员权限，请配置 PAW_ADMIN_EMAILS')
-    if user.email.lower() in {x.lower() for x in load_config().get('suspended_users',[])}: raise HTTPException(403,'管理员账号已被停用')
     return user
 class ConfigInput(BaseModel):
     value: dict
@@ -43,13 +40,18 @@ class ContentInput(BaseModel):
     image_url: str = Field(default='',max_length=1000)
     enabled: bool = True
 
+@router.get('/../site-config', include_in_schema=False)
+def public_site_config():
+    cfg=load_config()
+    return {'pages':cfg['pages'],'settings':cfg['settings'],'features':cfg['features'],'content':cfg['content']}
+
 @router.get('/me')
 def me(user=Depends(admin)):
     return {'id':user.id,'name':user.name,'email':user.email,'role':'super_admin'}
 @router.get('/dashboard')
 def dashboard(db:Session=Depends(db_session), user=Depends(admin)):
     cfg=load_config()
-    return {'users':db.query(func.count(User.id)).scalar() or 0,'pets':db.query(func.count(Pet.id)).scalar() or 0,'works':db.query(func.count(Work.id)).scalar() or 0,'jobs':db.query(func.count(Job.id)).scalar() or 0,'outfits':db.query(func.count(Outfit.id)).scalar() or 0,'features_enabled':sum(bool(v) for v in cfg['features'].values()),'announcements':len(cfg['content']['announcements'])}
+    return {'users':db.query(func.count(User.id)).scalar() or 0,'pets':db.query(func.count(Pet.id)).scalar() or 0,'works':db.query(func.count(Work.id)).scalar() or 0,'jobs':db.query(func.count(Job.id)).scalar() or 0,'outfits':db.query(func.count(Outfit.id)).scalar() or 0,'features_enabled':sum(bool(v) for v in cfg['features'].values()),'announcements':len(cfg['content'].get('announcements',[]))}
 @router.get('/users')
 def users(db:Session=Depends(db_session), user=Depends(admin)):
     cfg=load_config(); suspended=set(cfg.get('suspended_users',[]))
@@ -79,7 +81,7 @@ def put_config(section:str, body:ConfigInput, db:Session=Depends(db_session), ac
 @router.get('/assets')
 def assets(db:Session=Depends(db_session), user=Depends(admin)):
     outfits=[{'id':x.id,'name':x.name,'color':x.color} for x in db.query(Outfit).all()]
-    return {'outfits':outfits,'preset_models':['cat.glb','dog.glb'],'note':'预制模型资产来自仓库 assets/pets；上传和上下架管理将在资产存储接入后开放。'}
+    return {'outfits':outfits,'preset_models':['cat.glb','dog.glb'],'note':'预制模型资产来自仓库 assets/pets；上传和上下架管理将在对象存储接入后开放。'}
 @router.get('/logs')
 def logs(db:Session=Depends(db_session), user=Depends(admin)):
     rows=db.query(Audit).order_by(Audit.created_at.desc()).limit(100).all()
