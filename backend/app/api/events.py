@@ -56,7 +56,13 @@ class EventCreateInput(BaseModel):
         return self
 
 class TransitionInput(BaseModel):
-    to_status:str=Field(pattern='^(signup_open|ongoing|voting|ended|results_published)
+    to_status:str=Field(pattern='^(signup_open|ongoing|voting|ended|results_published)$')
+    note:str=Field(default='',max_length=300)
+
+class WatermarkInput(BaseModel):
+    owner_user_id:str=Field(min_length=1,max_length=36)
+    target_url:str=Field(min_length=1,max_length=500)
+
 class AttributionInput(BaseModel):
     action:str=Field(pattern='^(visit|signup|submit|vote|share)$')
     idempotency_key:str=Field(min_length=8,max_length=64)
