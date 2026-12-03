@@ -101,10 +101,10 @@ class ChallengeEntry(Row, Base):
     challenge_id=Column(ForeignKey('challenges.id', ondelete='CASCADE'), nullable=False, index=True)
     user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     pet_id=Column(ForeignKey('pets.id', ondelete='CASCADE'), nullable=False, index=True)
-    work_id=Column(ForeignKey('works.id', ondelete='CASCADE'), nullable=False, unique=True)
+    work_id=Column(ForeignKey('works.id', ondelete='CASCADE'), nullable=False)
     caption=Column(String(500), nullable=False, default='')
     award_label=Column(String(80), nullable=False, default='')
-    __table_args__=(UniqueConstraint('challenge_id','user_id'),)
+    __table_args__=(UniqueConstraint('challenge_id','user_id'),UniqueConstraint('challenge_id','work_id'))
 
 class ChallengeVote(Row, Base):
     __tablename__='challenge_votes'
