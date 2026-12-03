@@ -114,7 +114,8 @@ class ChallengeVote(Row, Base):
     challenge_id=Column(ForeignKey('challenges.id', ondelete='CASCADE'), nullable=False, index=True)
     entry_id=Column(ForeignKey('challenge_entries.id', ondelete='CASCADE'), nullable=False, index=True)
     user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
-    __table_args__=(UniqueConstraint('challenge_id','user_id'),)
+    device_hash=Column(String(64),nullable=True,index=True)
+    __table_args__=(UniqueConstraint('challenge_id','user_id'),UniqueConstraint('challenge_id','device_hash'))
 
 
 class PasswordResetToken(Row, Base):
@@ -137,6 +138,11 @@ class EventTemplate(Row, Base):
 class Event(Row, Base):
     __tablename__='events'
     template_id=Column(ForeignKey('event_templates.id',ondelete='SET NULL'),nullable=True,index=True)
+    legacy_challenge_id=Column(ForeignKey('challenges.id',ondelete='SET NULL'),nullable=True,unique=True,index=True)
+    signup_starts_at=Column(DateTime,nullable=True)
+    signup_ends_at=Column(DateTime,nullable=True)
+    voting_starts_at=Column(DateTime,nullable=True)
+    voting_ends_at=Column(DateTime,nullable=True)
     title=Column(String(120),nullable=False)
     description=Column(Text,nullable=False,default='')
     status=Column(String(24),nullable=False,default='draft',index=True)
@@ -170,3 +176,33 @@ class EventAttribution(Row, Base):
     idempotency_key=Column(String(64),nullable=False)
     occurred_at=Column(DateTime,nullable=False,default=now)
     __table_args__=(UniqueConstraint('watermark_id','idempotency_key',name='uq_event_attribution_idempotency'),)
+
+class EventTransition(Row, Base):
+    __tablename__='event_transitions'
+    event_id=Column(ForeignKey('events.id',ondelete='CASCADE'),nullable=False,index=True)
+    from_status=Column(String(32),nullable=False)
+    to_status=Column(String(32),nullable=False)
+    actor_user_id=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True)
+    note=Column(String(300),nullable=False,default='')
+
+class ChallengeAssist(Row, Base):
+    __tablename__='challenge_assists'
+    challenge_id=Column(ForeignKey('challenges.id',ondelete='CASCADE'),nullable=False,index=True)
+    entry_id=Column(ForeignKey('challenge_entries.id',ondelete='CASCADE'),nullable=False,index=True)
+    user_id=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True,index=True)
+    device_hash=Column(String(64),nullable=False)
+    __table_args__=(UniqueConstraint('challenge_id','entry_id','device_hash',name='uq_challenge_assist_device'),)
+
+class EventAward(Row, Base):
+    __tablename__='event_awards'
+    event_id=Column(ForeignKey('events.id',ondelete='CASCADE'),nullable=False,index=True)
+    challenge_entry_id=Column(ForeignKey('challenge_entries.id',ondelete='CASCADE'),nullable=False,unique=True)
+    label=Column(String(80),nullable=False)
+    awarded_by=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True)
+
+class WorkEventTag(Row, Base):
+    __tablename__='work_event_tags'
+    work_id=Column(ForeignKey('works.id',ondelete='CASCADE'),nullable=False,index=True)
+    event_id=Column(ForeignKey('events.id',ondelete='CASCADE'),nullable=False,index=True)
+    tag=Column(String(120),nullable=False)
+    __table_args__=(UniqueConstraint('work_id','event_id',name='uq_work_event_tag'),)
