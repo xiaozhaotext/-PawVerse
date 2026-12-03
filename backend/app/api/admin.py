@@ -55,7 +55,10 @@ def claim_admin(body:AdminClaimInput, db:Session=Depends(db_session), user=Depen
     setup_file=STORAGE.parent/'admin-setup.txt'
     if not setup_file.exists():
         raise HTTPException(410,'管理员初始化凭证不存在或已使用')
-    expected=setup_file.read_text('utf-8').strip()
+    try:
+        expected=setup_file.read_text('utf-8').strip()
+    except OSError:
+        raise HTTPException(410,'管理员初始化凭证不存在或已使用')
     if not expected or not hmac.compare_digest(body.setup_code.strip(),expected):
         raise HTTPException(403,'管理员初始化码不正确')
     if db.query(User).filter(User.role=='super_admin').count():
