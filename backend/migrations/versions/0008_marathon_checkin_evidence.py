@@ -10,7 +10,7 @@ depends_on=None
 def upgrade():
     with op.batch_alter_table('marathon_checkins') as batch:
         batch.add_column(sa.Column('photo_id',sa.String(36),nullable=True))
-        batch.create_foreign_key('fk_marathon_checkins_photo_id','pet_photos',['photo_id'],['id'],ondelete='RESTRICT')
+        batch.create_foreign_key('fk_marathon_checkins_photo_id','pet_photos',['photo_id'],['id'],ondelete='SET NULL')
     op.create_index('ix_marathon_checkins_photo_id','marathon_checkins',['photo_id'])
     with op.batch_alter_table('marathon_completions') as batch:
         batch.add_column(sa.Column('completed_m',sa.Integer(),nullable=False,server_default='0'))
