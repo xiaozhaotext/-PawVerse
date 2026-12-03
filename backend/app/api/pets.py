@@ -21,7 +21,7 @@ def edit_pet(pet_id:str,data:PetInput,user:User=Depends(current_user),db:Session
     db.commit();return view(pet)
 
 @router.delete('/pets/{pet_id}')
-def delete_pet(pet_id:str,preserve_memorial:bool=False,user:User=Depends(current_user),db:Session=Depends(db_session)):
+def delete_pet(pet_id:str,user:User=Depends(current_user),db:Session=Depends(db_session),preserve_memorial:bool=False):
     pet=pet_owned(db,pet_id,user)
     memorial=db.query(MemorialPage).filter_by(pet_id=pet_id,owner_user_id=user.id).first()
     if memorial and not preserve_memorial:raise HTTPException(409,'此宠物已有纪念页。删除后纪念页将保留为独立纪念档案，原宠物照片、模型与作品文件会删除；请二次确认后使用 preserve_memorial=true。')
