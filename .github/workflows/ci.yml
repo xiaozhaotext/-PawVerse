@@ -36,7 +36,8 @@ jobs:
         run: |
           python -m playwright install chromium
           python -m alembic -c backend/alembic.ini upgrade head
-          $env:PAW_ADMIN_EMAILS = 'acceptance-admin@example.com'`n          $server = Start-Process python -ArgumentList '-m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8766' -PassThru -WindowStyle Hidden
+          $env:PAW_ADMIN_EMAILS = 'acceptance-admin@example.com'
+          $server = Start-Process python -ArgumentList '-m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8766' -PassThru -WindowStyle Hidden
           try {
             $ready = $false
             for ($i=0; $i -lt 30; $i++) {
