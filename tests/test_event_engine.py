@@ -116,12 +116,6 @@ def test_challenge_migrates_to_event_and_public_assist_is_exposure_only(client):
             work=Work(pet_id=pet.id,title='参赛作品');db.add(work);db.flush()
             db.add(WorkMedia(work_id=work.id,path='fixture.png'));db.commit()
             pet_id,work_id=pet.id,work.id
-            event=db.query(Event).filter_by(legacy_challenge_id=cid).one()
-            event.signup_starts_at=datetime.now(timezone.utc)-timedelta(days=1)
-            event.signup_ends_at=datetime.now(timezone.utc)+timedelta(days=1)
-            event.voting_starts_at=datetime.now(timezone.utc)-timedelta(hours=1)
-            event.voting_ends_at=datetime.now(timezone.utc)+timedelta(days=1)
-            db.commit()
         entry=client.post(f'/api/challenges/{cid}/entries',json={'pet_id':pet_id,'work_id':work_id,'caption':'春日穿搭'})
         assert entry.status_code==201,entry.text
         entry_id=entry.json()['id']
@@ -140,6 +134,31 @@ def test_challenge_migrates_to_event_and_public_assist_is_exposure_only(client):
             assert client.post(f'/api/admin/events/{eid}/transition',json={'to_status':state}).status_code==200
         voter=TestClient(app)
         register(voter,'voter@example.com')
+        now=datetime.now(timezone.utc)
+        invalid=client.patch(f'/api/admin/events/{eid}/windows',json={
+            'signup_starts_at':(now-timedelta(hours=1)).isoformat(),
+            'signup_ends_at':(now+timedelta(minutes=30)).isoformat(),
+            'voting_starts_at':(now+timedelta(hours=2)).isoformat(),
+            'voting_ends_at':(now+timedelta(hours=1)).isoformat(),
+        })
+        assert invalid.status_code==422
+        future_window={
+            'signup_starts_at':start,
+            'signup_ends_at':(now+timedelta(minutes=30)).isoformat(),
+            'voting_starts_at':(now+timedelta(hours=1)).isoformat(),
+            'voting_ends_at':(now+timedelta(days=1)).isoformat(),
+        }
+        assert public.patch(f'/api/admin/events/{eid}/windows',json=future_window).status_code in (401,403)
+        configured=client.patch(f'/api/admin/events/{eid}/windows',json=future_window)
+        assert configured.status_code==200,configured.text
+        outside=voter.post(f'/api/challenges/{cid}/votes',json={'entry_id':entry_id},headers={'X-Device-ID':'voter-device-0001'})
+        assert outside.status_code==409 and '投票时间' in outside.text
+        current_window={**future_window,
+            'voting_starts_at':(now-timedelta(hours=1)).isoformat(),
+            'voting_ends_at':(now+timedelta(days=1)).isoformat(),
+        }
+        configured=client.patch(f'/api/admin/events/{eid}/windows',json=current_window)
+        assert configured.status_code==200,configured.text
         vote=voter.post(f'/api/challenges/{cid}/votes',json={'entry_id':entry_id},headers={'X-Device-ID':'voter-device-0001'})
         assert vote.status_code==201,vote.text
         duplicate_device=TestClient(app)
