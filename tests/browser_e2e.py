@@ -84,6 +84,10 @@ def main():
         participant_page.get_by_label('密码').fill('PawVerseTest123')
         participant_page.get_by_role('button',name='注册并进入').click()
         participant_page.wait_for_url('**/dashboard')
+        assert participant_page.get_by_role('link',name='初始化管理后台').count()==0, 'ordinary user must not see a bootstrap entry after admin initialization'
+        participant_page.goto(BASE+'/admin')
+        participant_page.get_by_role('heading',name='管理员初始化已关闭').wait_for()
+        assert participant_page.get_by_label('管理员初始化码').count()==0, 'closed bootstrap screen must not expose a claim form'
         participant_pet=participant_page.request.post(BASE+'/api/pets',data=json.dumps({'name':'春日团子','species':'cat'}),headers={'Content-Type':'application/json'})
         assert participant_pet.status==201,participant_pet.text()
         participant_pet_id=participant_pet.json()['id']
