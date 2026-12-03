@@ -29,7 +29,7 @@ def _challenge_view(db, challenge, user=None):
     votes=_counts(db,challenge.id)
     mine=db.query(ChallengeEntry).filter_by(challenge_id=challenge.id,user_id=user.id).first() if user else None
     my_vote=db.query(ChallengeVote).filter_by(challenge_id=challenge.id,user_id=user.id).first() if user else None
-    return {**view(challenge),'entry_count':len(entries),'vote_count':sum(votes.values()),'my_entry_id':mine.id if mine else None,'my_vote_entry_id':my_vote.entry_id if my_vote else None,'entries':[_entry_view(db,e,votes) for e in sorted(entries,key=lambda x:(-votes.get(x.id,0),x.created_at))]}
+    return {**view(challenge),'entry_count':len(entries),'vote_count':sum(votes.values()),'my_entry_id':mine.id if mine else None,'my_vote_entry_id':my_vote.entry_id if my_vote else None,'entries':[{**_entry_view(db,e,votes),'is_mine':bool(user and e.user_id==user.id)} for e in sorted(entries,key=lambda x:(-votes.get(x.id,0),x.created_at))]}
 
 @router.get('/challenges')
 def challenges(user:User=Depends(current_user),db:Session=Depends(db_session)):
