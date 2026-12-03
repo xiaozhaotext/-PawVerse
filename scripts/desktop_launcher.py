@@ -9,7 +9,7 @@ from pathlib import Path
 
 def app_root():
     if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent
+        return Path(sys._MEIPASS).resolve()
     return Path(__file__).resolve().parents[1]
 
 ROOT = app_root()
