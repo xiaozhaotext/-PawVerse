@@ -236,9 +236,25 @@ def assign_award(challenge_id:str,data:ChallengeAwardInput,user=Depends(admin),d
     if not entry or entry.challenge_id!=challenge_id:raise HTTPException(404,'参赛作品不存在')
     new_label=data.award_label.strip()
     if not new_label:raise HTTPException(422,'荣誉名称不能为空')
+    previous_label=entry.award_label or ''
     entry.award_label=new_label
-    # Award labels remain editable until final result publication. The pet timeline,
-    # public honor record and notification are written only when results are published.
+    if previous_label != new_label:
+        pet=db.get(Pet,entry.pet_id)
+        pet_name=pet.name if pet else '宠物'
+        old_notice=f'恭喜！你的宠物「{pet_name}」在活动「{challenge.title}」获得「{previous_label}」荣誉。'
+        new_notice=f'恭喜！你的宠物「{pet_name}」在活动「{challenge.title}」获得「{new_label}」荣誉。'
+        notice=db.query(Notification).filter_by(user_id=entry.user_id,message=old_notice).order_by(Notification.created_at.desc()).first() if previous_label else None
+        if notice:
+            notice.message=new_notice
+        else:
+            db.add(Notification(user_id=entry.user_id,message=new_notice))
+        old_growth=f'在「{challenge.title}」中获得「{previous_label}」。'
+        new_growth=f'在「{challenge.title}」中获得「{new_label}」。'
+        growth=db.query(Growth).filter_by(pet_id=entry.pet_id,title='获得活动荣誉',content=old_growth).order_by(Growth.created_at.desc()).first() if previous_label else None
+        if growth:
+            growth.content=new_growth
+        else:
+            db.add(Growth(pet_id=entry.pet_id,title='获得活动荣誉',content=new_growth))
     audit(db,user,'challenge.award:'+entry.id);db.commit()
     return _entry_view(db,entry,_counts(db,challenge_id))
 
