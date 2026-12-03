@@ -173,15 +173,22 @@ def main():
         }),headers={'Content-Type':'application/json'}).status==201
         time.sleep(2.2)
         assert page.request.post(BASE+f'/api/admin/marathons/{mid}/start').status==200
+        marathon_photo=participant_page.request.post(BASE+f'/api/pets/{participant_pet_id}/photos',multipart={
+            'file':{'name':'marathon-proof.png','mimeType':'image/png','buffer':fixture.read_bytes()}
+        })
+        assert marathon_photo.status==201,marathon_photo.text()
         marathon_checkin=participant_page.request.post(BASE+f'/api/marathons/{mid}/checkins',data=json.dumps({
-            'checkin_date':datetime.now(timezone.utc).date().isoformat(),'distance_m':1000,'note':'和宠物一起完成一公里'
+            'checkin_date':datetime.now(timezone.utc).date().isoformat(),'distance_m':1000,
+            'photo_id':marathon_photo.json()['id'],'note':'和宠物一起完成一公里'
         }),headers={'Content-Type':'application/json'})
         assert marathon_checkin.status==201,marathon_checkin.text()
+        assert marathon_checkin.json()['checkin']['photo_id']==marathon_photo.json()['id']
         assert marathon_checkin.json()['progress']['progress_percent']==100
         certificate=participant_page.request.get(BASE+f'/api/marathons/{mid}/certificate')
         assert certificate.status==200 and certificate.json()['completed_km']==1
         participant_page.goto(BASE+'/marathons')
         participant_page.get_by_role('heading',name='和它一起，跑出每一步的意义。').wait_for()
+        participant_page.get_by_text('线上打卡赛，非线下实跑赛事',exact=False).wait_for()
         participant_page.get_by_text('已完赛',exact=True).wait_for()
         participant_context.close()
 
@@ -194,7 +201,7 @@ def main():
         page.get_by_role('button',name='登录',exact=True).click();page.wait_for_url('**/dashboard')
         page.get_by_role('link',name='豆包').wait_for()
         assert not errors,errors
-        (SHOTS/'acceptance.json').write_text(json.dumps({'status':'passed','flows':['register','pet identity','photo','manual appearance','persistent model task','GLB WebGL','interaction','snapshot work','wardrobe','memories','challenge create/entry/vote/award/results','online marathon join/check-in/completion/certificate','mobile overflow','logout/login'],'browser_errors':errors},ensure_ascii=False,indent=2),encoding='utf-8')
+        (SHOTS/'acceptance.json').write_text(json.dumps({'status':'passed','flows':['register','pet identity','photo','manual appearance','persistent model task','GLB WebGL','interaction','snapshot work','wardrobe','memories','challenge create/entry/vote/award/results','online marathon join/photo-evidence check-in/completion/certificate/safety notice','mobile overflow','logout/login'],'browser_errors':errors},ensure_ascii=False,indent=2),encoding='utf-8')
         browser.close()
     print('Browser acceptance: PASS')
 if __name__=='__main__':main()
