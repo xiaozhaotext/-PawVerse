@@ -191,6 +191,11 @@ def create_challenge(data:ChallengeInput,user=Depends(admin),db:Session=Depends(
     audit(db,user,'challenge.create:'+row.id);db.commit();db.refresh(row)
     return _challenge_view(db,row)
 
+@router.get('/honors/wall')
+def public_honors_wall(db:Session=Depends(db_session)):
+    rows=db.query(EventAward,Event,ChallengeEntry,Work,Pet).join(Event,EventAward.event_id==Event.id).join(ChallengeEntry,EventAward.challenge_entry_id==ChallengeEntry.id).join(Work,ChallengeEntry.work_id==Work.id).join(Pet,ChallengeEntry.pet_id==Pet.id).filter(Event.status=='results_published').order_by(EventAward.created_at.desc()).limit(200).all()
+    return [{'id':award.id,'label':award.label,'event_title':event.title,'work_title':work.title,'pet_name':pet.name,'species':pet.species,'image_url':(lambda media:'/api/media/works/'+media.id if media else None)(db.query(WorkMedia).filter_by(work_id=work.id).first()),'created_at':award.created_at.isoformat()} for award,event,entry,work,pet in rows]
+
 @router.get('/pageants')
 def pageants(request:Request,db:Session=Depends(db_session)):
     user=_optional_user(request,db)
