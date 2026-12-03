@@ -16,8 +16,8 @@ async function load(){
  }catch(e:any){error.value=e.message}
 }
 onMounted(load);watch(id,load)
-async function submit(){busy.value=true;error.value='';success.value='';try{await api('/challenges/'+id.value+'/entries',json('POST',{pet_id:petId.value,work_id:workId.value,caption:caption.value}));success.value='报名成功，作品已提交';await load()}catch(e:any){error.value=e.message}finally{busy.value=false}}
-async function vote(entry:any){busy.value=true;error.value='';try{await api('/challenges/'+id.value+'/votes',json('POST',{entry_id:entry.id}));success.value='投票成功';await load()}catch(e:any){error.value=e.message}finally{busy.value=false}}
+async function submit(){busy.value=true;error.value='';success.value='';try{await api('/challenges/'+id.value+'/entries',json('POST',{pet_id:petId.value,work_id:workId.value,caption:caption.value}));await load();success.value='报名成功，作品已提交'}catch(e:any){error.value=e.message}finally{busy.value=false}}
+async function vote(entry:any){busy.value=true;error.value='';try{await api('/challenges/'+id.value+'/votes',json('POST',{entry_id:entry.id}));await load();success.value='投票成功'}catch(e:any){error.value=e.message}finally{busy.value=false}}
 function date(v:string){return new Date(v).toLocaleString()}
 </script>
 <template>
