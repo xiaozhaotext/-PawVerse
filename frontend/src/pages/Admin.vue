@@ -21,7 +21,7 @@ async function load(){
   if(tab.value==='pets')pets.value=await api('/admin/pets')
   if(tab.value==='assets')assets.value=await api('/admin/assets')
   if(tab.value==='challenges')challenges.value=await api('/admin/challenges')
-  if(tab.value==='pageants'){pageants.value=await api('/admin/pageants');for(const p of pageants.value)for(const e of p.entries||[])pageantScoreInputs.value[e.id]??={score:e.judge_average||0,comment:''}}
+  if(tab.value==='pageants'){pageants.value=await api('/admin/pageants');for(const p of pageants.value)for(const e of p.entries||[])pageantScoreInputs.value[e.id]??=e.judge_average||0}
   if(tab.value==='eventEngine'){const [t,e,u]=await Promise.all([api('/admin/event-templates'),api('/admin/events'),api('/admin/users')]);eventTemplates.value=t;eventInstances.value=e;eventUsers.value=u;if(!eventCreate.value.template_id&&t.length)eventCreate.value.template_id=t[0].id;if(!watermarkUserId.value&&u.length)watermarkUserId.value=u[0].id}
   if(tab.value==='marathons')marathons.value=await api('/admin/marathons')
   if(tab.value==='logs')logs.value=await api('/admin/logs')
@@ -33,7 +33,7 @@ async function awardChallenge(item:any){try{await api('/admin/challenges/'+item.
 async function publishResults(item:any){try{await api('/admin/challenges/'+item.id+'/publish-results',{method:'POST'});success.value='活动结果已发布';challenges.value=await api('/admin/challenges')}catch(e:any){error.value=e.message}}
 
 async function savePageantScore(item:any,entry:any){
- try{const input=pageantScoreInputs.value[entry.id]||{};await api('/admin/pageants/'+item.id+'/scores',{method:'POST',body:JSON.stringify({entry_id:entry.id,score:Number(input.score),comment:input.comment||''})});success.value='评委评分已保存';pageants.value=await api('/admin/pageants')}catch(e:any){error.value=e.message}
+ try{const score=pageantScoreInputs.value[entry.id];await api('/admin/pageants/'+item.id+'/scores',{method:'POST',body:JSON.stringify({entry_id:entry.id,score:Number(score),comment:''})});success.value='评委评分已保存';pageants.value=await api('/admin/pageants')}catch(e:any){error.value=e.message}
 }
 async function createPageant(){
  try{
@@ -177,7 +177,7 @@ onMounted(load)
     <div class="challenge-admin-heading"><div><h3>{{item.title}}</h3><p>{{item.description}}</p></div><span :class="['challenge-admin-status',item.status]">{{({draft:'草稿',active:'报名/展示中',closed:'投票结束',results_published:'结果已公布'} as any)[item.status]||item.lifecycle_status}}</span></div>
     <div class="challenge-admin-stats"><span>参赛宠物 <strong>{{item.entry_count}}</strong></span><span>有效投票 <strong>{{item.vote_count}}</strong></span><span>开始 {{new Date(item.starts_at).toLocaleString()}}</span><span>结束 {{new Date(item.ends_at).toLocaleString()}}</span></div>
     <div class="challenge-admin-actions"><button v-if="item.lifecycle_status==='draft'" class="admin-primary-button" @click="pageantStatus(item,'active')">开放报名</button><button v-if="item.lifecycle_status==='signup_open'" class="admin-primary-button" @click="advancePageant(item,'ongoing')">开放作品展示</button><button v-if="item.lifecycle_status==='ongoing'" class="admin-primary-button" @click="advancePageant(item,'voting')">开启公开投票</button><button v-if="item.lifecycle_status==='voting'" class="admin-action danger-action" @click="advancePageant(item,'ended')">结束投票</button><button v-if="item.lifecycle_status==='ended'" class="admin-primary-button" @click="publishPageantResults(item)">公布结果并归档荣誉</button></div>
-    <div v-if="item.entries?.length" class="challenge-admin-entries"><div v-for="entry in item.entries" :key="entry.id" class="challenge-admin-entry"><span>{{entry.pet_name}} · {{entry.votes}}票</span><strong>{{entry.award_label||'未设置荣誉'}}</strong><span>评委均分 {{entry.judge_average}} · 综合 {{entry.weighted_score}}</span><input v-if="item.status!=='results_published'" v-model="pageantScoreInputs[entry.id].score" type="number" min="0" max="100" placeholder="评委分 0-100"><button v-if="item.status!=='results_published'" class="admin-action" @click="savePageantScore(item,entry)">保存评分</button><button v-if="item.status==='closed'" class="admin-action" @click="awardEntryId=entry.id;awardLabel=entry.award_label||'人气萌宠'">设置荣誉</button></div></div>
+    <div v-if="item.entries?.length" class="challenge-admin-entries"><div v-for="entry in item.entries" :key="entry.id" class="challenge-admin-entry"><span>{{entry.pet_name}} · {{entry.votes}}票</span><strong>{{entry.award_label||'未设置荣誉'}}</strong><span>评委均分 {{entry.judge_average}} · 综合 {{entry.weighted_score}}</span><input v-if="item.status!=='results_published'" v-model="pageantScoreInputs[entry.id]" type="number" min="0" max="100" placeholder="评委分 0-100"><button v-if="item.status!=='results_published'" class="admin-action" @click="savePageantScore(item,entry)">保存评分</button><button v-if="item.status==='closed'" class="admin-action" @click="awardEntryId=entry.id;awardLabel=entry.award_label||'人气萌宠'">设置荣誉</button></div></div>
     <div v-if="awardEntryId&&hasAwardTarget(item)" class="challenge-award-editor"><input v-model="awardLabel" maxlength="80" placeholder="荣誉名称，例如：人气萌宠、最佳气质奖"><button class="admin-primary-button" @click="awardPageant(item)">保存荣誉</button></div>
    </section>
   </template>
