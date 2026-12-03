@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import {onMounted,ref} from 'vue'
+import {ref,watch} from 'vue'
 import {useSession} from './stores/session'
 const session=useSession()
 const isAdmin=ref(false)
-onMounted(async()=>{try{const response=await fetch('/api/admin/me',{credentials:'same-origin'});isAdmin.value=response.ok}catch{isAdmin.value=false}})
+watch(()=>session.user,async user=>{if(!user){isAdmin.value=false;return}try{const response=await fetch('/api/admin/me',{credentials:'same-origin'});isAdmin.value=response.ok}catch{isAdmin.value=false}},{immediate:true})
 </script>
 <template>
 <div class="shell">
