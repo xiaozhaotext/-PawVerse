@@ -1,5 +1,7 @@
 from pathlib import Path
 import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from conftest import register
 from app.core import STORAGE
 
@@ -74,3 +76,22 @@ def test_local_password_recovery_is_one_time_and_expires(client):
     assert client.post('/api/auth/password/reset',json={'token':token,'new_password':'AnotherPass789'}).status_code==400
     assert client.post('/api/auth/login',json={'email':'owner@example.com','password':'SecurePass123','name':'家长'}).status_code==401
     assert client.post('/api/auth/login',json={'email':'owner@example.com','password':'RecoveredPass789','name':'家长'}).status_code==200
+
+
+def test_concurrent_first_admin_claim_only_allows_one_success(client):
+    register(client,'first@example.com')
+    second=client.__class__(client.app)
+    register(second,'second@example.com')
+    secret='concurrent-bootstrap-secret-1234567890'
+    setup_file().write_text(secret,encoding='utf-8')
+    barrier=Barrier(2)
+    def claim(c):
+        barrier.wait(timeout=5)
+        response=c.post('/api/admin/claim',json={'setup_code':secret})
+        return response.status_code
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        statuses=list(pool.map(claim,[client,second]))
+    assert sorted(statuses)==[200,409], f'expected one winner and one conflict, got {statuses}'
+    with __import__('app.core',fromlist=['Session']).Session() as db:
+        from app.models import User
+        assert db.query(User).filter(User.role=='super_admin').count()==1
