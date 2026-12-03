@@ -72,7 +72,9 @@ def challenge_entry(challenge_id:str,data:ChallengeEntryInput,user:User=Depends(
     allowed=event.status in ('signup_open','ongoing') if event else bool(challenge and challenge.status=='active')
     if not challenge or not allowed:raise HTTPException(409,'活动当前不接受作品（报名阶段已关闭）')
     now=_now()
-    if now<_parse(challenge.starts_at) or now>_parse(challenge.ends_at):raise HTTPException(409,'当前不在作品征集时间内')
+    window_start=event.signup_starts_at if event and event.signup_starts_at else _parse(challenge.starts_at)
+    window_end=event.signup_ends_at if event and event.signup_ends_at else _parse(challenge.ends_at)
+    if now<window_start or now>window_end:raise HTTPException(409,'当前不在作品征集时间内')
     pet=pet_owned(db,data.pet_id,user)
     work=db.get(Work,data.work_id)
     if not work or work.pet_id!=pet.id:raise HTTPException(404,'作品不存在或不属于这只宠物')
@@ -92,7 +94,9 @@ def challenge_vote(challenge_id:str,data:ChallengeVoteInput,request:Request,user
     allowed=event.status=='voting' if event else bool(challenge and challenge.status=='active')
     if not challenge or not allowed:raise HTTPException(409,'当前活动不在投票阶段')
     now=_now()
-    if now<_parse(challenge.starts_at) or now>_parse(challenge.ends_at):raise HTTPException(409,'当前不在投票时间内')
+    window_start=event.voting_starts_at if event and event.voting_starts_at else _parse(challenge.starts_at)
+    window_end=event.voting_ends_at if event and event.voting_ends_at else _parse(challenge.ends_at)
+    if now<window_start or now>window_end:raise HTTPException(409,'当前不在投票时间内')
     entry=db.get(ChallengeEntry,data.entry_id)
     if not entry or entry.challenge_id!=challenge_id:raise HTTPException(404,'参赛作品不存在')
     if entry.user_id==user.id:raise HTTPException(403,'不能给自己的作品投票')
@@ -133,6 +137,12 @@ def create_challenge(data:ChallengeInput,user=Depends(admin),db:Session=Depends(
     row=Challenge(**data.model_dump(),created_by=user.id,status='draft')
     db.add(row);db.flush()
     template=db.query(EventTemplate).filter_by(category='community',is_active=True).order_by(EventTemplate.created_at).first()
+    if not template:
+        import json
+        from .events import STAGE_BLUEPRINT
+        template=EventTemplate(name='首场穿搭挑战模板',category='community',duration_days=14,
+            stages_json=json.dumps([{'key':k,'label':label,'start_day':a,'end_day':b} for k,label,a,b in STAGE_BLUEPRINT],ensure_ascii=False),watermark_enabled=True)
+        db.add(template);db.flush()
     if template:
         start=_parse(row.starts_at);end=_parse(row.ends_at)
         event=Event(template_id=template.id,legacy_challenge_id=row.id,title=row.title,description=row.description,status='draft',
