@@ -71,6 +71,12 @@ class EventCreateInput(BaseModel):
             raise ValueError('活动开始时间不能早于当前时间')
         return self
 
+class EventWindowsInput(BaseModel):
+    signup_starts_at: datetime
+    signup_ends_at: datetime
+    voting_starts_at: datetime
+    voting_ends_at: datetime
+
 class TransitionInput(BaseModel):
     to_status: str = Field(pattern='^(signup_open|ongoing|voting|ended|results_published)$')
     note: str = Field(default='', max_length=300)
@@ -198,6 +204,31 @@ def _transition(db, row, user, to_status, note=''):
         stage.status = 'completed' if to_status == 'results_published' or (to_status == 'ended' and stage.stage_key != 'wrapup') else ('active' if stage.stage_key == active_stage else 'pending')
     audit(db, user, 'event.transition:' + row.id + ':' + old + '->' + to_status)
     return row
+
+@router.patch('/admin/events/{event_id}/windows')
+def update_event_windows(event_id:str, data:EventWindowsInput, user=Depends(admin), db:Session=Depends(db_session)):
+    event = db.get(Event, event_id)
+    if not event:
+        raise HTTPException(404, '活动不存在')
+    windows = {
+        'signup_starts_at': _utc(data.signup_starts_at),
+        'signup_ends_at': _utc(data.signup_ends_at),
+        'voting_starts_at': _utc(data.voting_starts_at),
+        'voting_ends_at': _utc(data.voting_ends_at),
+    }
+    for prefix in ('signup', 'voting'):
+        start = windows[f'{prefix}_starts_at']
+        end = windows[f'{prefix}_ends_at']
+        if start >= end:
+            raise HTTPException(422, f'{prefix} 时间窗开始时间必须早于结束时间')
+        if start < _utc(event.starts_at) or end > _utc(event.ends_at):
+            raise HTTPException(422, f'{prefix} 时间窗必须完整落在活动起止时间内')
+    for field, value in windows.items():
+        setattr(event, field, value)
+    audit(db, user, 'event.windows:' + event.id)
+    db.commit()
+    db.refresh(event)
+    return _event_view(db, event)
 
 @router.post('/admin/events/{event_id}/transition')
 def transition_event(event_id:str, data:TransitionInput, user=Depends(admin), db:Session=Depends(db_session)):
