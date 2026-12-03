@@ -114,3 +114,11 @@ class ChallengeVote(Row, Base):
     entry_id=Column(ForeignKey('challenge_entries.id', ondelete='CASCADE'), nullable=False, index=True)
     user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     __table_args__=(UniqueConstraint('challenge_id','user_id'),)
+
+
+class PasswordResetToken(Row, Base):
+    __tablename__='password_reset_tokens'
+    user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    token_hash=Column(String(64), unique=True, nullable=False)
+    expires_at=Column(DateTime, nullable=False)
+    used_at=Column(DateTime, nullable=True)
