@@ -40,3 +40,12 @@ def test_production_rejects_explicitly_disabled_secure_cookie():
             'DATABASE_URL':'postgresql://paw:secret@db/paw',
             'PAW_SESSION_COOKIE_SECURE':'false',
         })
+
+
+def test_production_rejects_sqlite_database_url():
+    with pytest.raises(ValueError, match='requires PostgreSQL'):
+        load_runtime_config({
+            'PAW_ENV': 'production',
+            'PAW_ALLOWED_ORIGINS': 'https://pawverse.example.com',
+            'DATABASE_URL': 'sqlite:////var/lib/pawverse/pawverse.db',
+        })
