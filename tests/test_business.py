@@ -99,3 +99,27 @@ def test_community_challenge_closed_loop(monkeypatch):
         with pytest.raises(HTTPException) as locked:
             api.challenge_vote(challenge['id'],ChallengeVoteInput(entry_id=entry['id']),owner_user,db)
         assert locked.value.status_code==409
+
+def test_challenge_work_media_is_shared_only_when_published():
+    from datetime import datetime,timedelta
+    from app.models import Work,WorkMedia,Challenge,ChallengeEntry
+    from app.core import STORAGE
+    with Session() as db:
+        owner_user,_=owner(db)
+        viewer,_=owner(db,'viewer@example.com')
+        pet=api.create_pet(PetInput(name='公开参赛宠物',species='cat'),owner_user,db)
+        work=Work(pet_id=pet['id'],title='参赛照片');db.add(work);db.flush()
+        path='challenge-public-fixture.png';(STORAGE/path).write_bytes(b'fixture')
+        media=WorkMedia(work_id=work.id,path=path);db.add(media)
+        now=datetime.utcnow()
+        event=Challenge(title='图片公开测试',description='',rules='',starts_at=(now-timedelta(hours=1)).isoformat(),ends_at=(now+timedelta(hours=1)).isoformat(),status='active')
+        db.add(event);db.flush()
+        entry=ChallengeEntry(challenge_id=event.id,user_id=owner_user.id,pet_id=pet['id'],work_id=work.id)
+        db.add(entry);db.commit()
+        response=api.media('works',media.id,viewer,db)
+        assert response.status_code==200
+        db.delete(entry);db.commit()
+        with pytest.raises(HTTPException) as private:
+            api.media('works',media.id,viewer,db)
+        assert private.value.status_code==404
+        (STORAGE/path).unlink(missing_ok=True)
