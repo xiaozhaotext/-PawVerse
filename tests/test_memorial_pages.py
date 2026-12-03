@@ -1,7 +1,7 @@
 from pathlib import Path
 from conftest import register
 from app.core import Session, STORAGE
-from app.models import User, Pet, Growth, Memory, Photo, MemorialPage
+from app.models import User, Pet, Growth, Memory, Photo, MemorialPage, Work, WorkMedia, Challenge, ChallengeEntry, Event, EventAward, Marathon, MarathonParticipant, MarathonCompletion
 
 
 def _pet(client,email='memorial-owner@example.com'):
@@ -89,3 +89,50 @@ def test_pet_delete_requires_confirmation_and_preserves_memorial_snapshot(client
     with Session() as db:
         stored=db.get(MemorialPage,page['id'])
         assert stored.pet_id is None and stored.owner_user_id is not None
+
+
+def test_memorial_timeline_includes_verified_marathon_completion_and_published_pageant_honor(client):
+    pet_id=_pet(client,'memorial-timeline-owner@example.com')
+    with Session() as db:
+        pet=db.get(Pet,pet_id)
+        owner=db.query(User).filter_by(email='memorial-timeline-owner@example.com').one()
+        work=Work(pet_id=pet_id,title='海边写真')
+        db.add(work);db.flush()
+        db.add(WorkMedia(work_id=work.id,path='timeline-pageant.png'))
+        challenge=Challenge(kind='pageant',title='春日线上选美',description='',rules='',
+            starts_at='2026-01-01T00:00:00+00:00',ends_at='2026-01-08T00:00:00+00:00',
+            status='closed',created_by=owner.id)
+        db.add(challenge);db.flush()
+        pageant_event=Event(legacy_challenge_id=challenge.id,title=challenge.title,description='',
+            status='results_published',starts_at=datetime(2026,1,1),ends_at=datetime(2026,1,8),created_by=owner.id)
+        db.add(pageant_event);db.flush()
+        entry=ChallengeEntry(challenge_id=challenge.id,user_id=owner.id,pet_id=pet_id,work_id=work.id,caption='真实参赛作品',award_label='春日人气萌宠')
+        db.add(entry);db.flush()
+        award=EventAward(event_id=pageant_event.id,challenge_entry_id=entry.id,label='春日人气萌宠',awarded_by=owner.id)
+        db.add(award)
+        marathon_event=Event(title='七日陪伴马拉松',description='',status='ended',
+            starts_at=datetime(2026,2,1),ends_at=datetime(2026,2,8),created_by=owner.id)
+        db.add(marathon_event);db.flush()
+        marathon=Marathon(event_id=marathon_event.id,title='七日陪伴马拉松',description='真实线上累计活动',
+            target_km=5,starts_at=datetime(2026,2,1),ends_at=datetime(2026,2,8),created_by=owner.id)
+        db.add(marathon);db.flush()
+        participant=MarathonParticipant(marathon_id=marathon.id,user_id=owner.id,pet_id=pet_id,status='completed')
+        db.add(participant);db.flush()
+        completion=MarathonCompletion(participant_id=participant.id,certificate_code='PV-MEMORIAL-2026-001',
+            completed_km=5,completed_m=5000)
+        db.add(completion);db.commit()
+        expected_award_id=award.id
+        expected_completion_id=completion.id
+
+    created=client.post(f'/api/pets/{pet_id}/memorial',json={})
+    assert created.status_code==201,created.text
+    timeline=created.json()['timeline']
+    honor=next(item for item in timeline if item['type']=='honor')
+    finish=next(item for item in timeline if item['type']=='marathon')
+    assert honor['title']=='春日人气萌宠'
+    assert honor['content']=='春日线上选美'
+    assert finish['title']=='线上马拉松完赛'
+    assert finish['content']=='七日陪伴马拉松 · 累计 5 km'
+    with Session() as db:
+        assert db.get(EventAward,expected_award_id).label==honor['title']
+        assert db.get(MarathonCompletion,expected_completion_id).completed_km==5
