@@ -3,13 +3,14 @@ from pydantic import BaseModel, Field, field_validator
 from datetime import date
 class Auth(BaseModel):
     email:str=Field(min_length=3,max_length=254)
-    password:str=Field(min_length=8,max_length=128)
+    password:str=Field(min_length=5,max_length=128)
     name:str=Field(default='宠物家长',min_length=1,max_length=80)
     @field_validator('email')
     @classmethod
     def email_valid(cls,v):
         v=v.strip().lower()
-        if '@' not in v or '.' not in v.split('@')[-1]: raise ValueError('请输入有效邮箱')
+        if v == 'admin': return v
+        if '@' not in v or '.' not in v.split('@')[-1]: raise ValueError('请输入有效邮箱或管理员账号 admin')
         return v
 class PetInput(BaseModel):
     name:str=Field(min_length=1,max_length=80)
