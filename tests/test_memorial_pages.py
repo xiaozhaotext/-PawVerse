@@ -61,7 +61,9 @@ def test_memorial_visibility_owner_edit_and_visitor_interactions(client):
     assert client.patch(f'/api/memorial-pages/{page_id}',json={'visibility':'public'}).status_code==200
     public=visitor.get(f'/api/memorials/{page_id}')
     assert public.status_code==200
-    assert visitor.patch(f'/api/memorial-pages/{page_id}',json={'memorial_text':'访客不能改'}).status_code==404
+    other=client.__class__(client.app)
+    register(other,'memorial-outsider@example.com')
+    assert other.patch(f'/api/memorial-pages/{page_id}',json={'memorial_text':'其他用户不能改'}).status_code==404
 
 
 def test_pet_delete_requires_confirmation_and_preserves_memorial_snapshot(client):
