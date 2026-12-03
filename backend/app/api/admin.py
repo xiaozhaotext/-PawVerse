@@ -43,6 +43,8 @@ def claim_admin(body:AdminClaimInput, db:Session=Depends(db_session), user=Depen
     # One-time local desktop bootstrap. The launcher creates this random secret
     # in the user's private LOCALAPPDATA folder; public deployments keep using
     # the explicit PAW_ADMIN_EMAILS allowlist.
+    if any(x.strip() for x in os.getenv('PAW_ADMIN_EMAILS','').split(',')):
+        raise HTTPException(403,'已配置平台管理员邮箱，不能使用本地首次初始化流程')
     setup_file=STORAGE.parent/'admin-setup.txt'
     if not setup_file.exists():
         raise HTTPException(410,'管理员初始化凭证不存在或已使用')
