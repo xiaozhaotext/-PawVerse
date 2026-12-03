@@ -11,6 +11,8 @@ import HonorWall from '../pages/HonorWall.vue'
 import ChallengeDetail from '../pages/ChallengeDetail.vue'
 import Marathons from '../pages/Marathons.vue'
 import Shop from '../pages/Shop.vue'
+import MemorialServiceLeads from '../pages/MemorialServiceLeads.vue'
+import AdminMemorialLeads from '../pages/AdminMemorialLeads.vue'
 const router=createRouter({history:createWebHistory(),routes:[
  {path:'/',component:Welcome}, {path:'/login',component:Auth},{path:'/register',component:Auth},
  {path:'/dashboard',component:Pets,meta:{auth:true}},{path:'/pets',component:Pets,meta:{auth:true}},
@@ -23,6 +25,8 @@ const router=createRouter({history:createWebHistory(),routes:[
  {path:'/honors',component:HonorWall},
  {path:'/marathons',component:Marathons},
  {path:'/shop',component:Shop,meta:{auth:true}},
+ {path:'/memorial-service',component:MemorialServiceLeads,meta:{auth:true}},
+ {path:'/admin/memorial-leads',component:AdminMemorialLeads,meta:{auth:true,admin:true}},
  {path:'/share/challenges/:id',component:ChallengeDetail},
  {path:'/pageants/:id',component:ChallengeDetail},
  {path:'/challenges/:id',component:ChallengeDetail},
