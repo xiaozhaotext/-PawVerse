@@ -104,8 +104,33 @@ def main():
             'pet_id':participant_pet_id,'work_id':work['id'],'caption':'春日的第一套小裙子'
         }),headers={'Content-Type':'application/json'})
         assert entry_response.status==201,entry_response.text()
+        # Resolve the event linked to this legacy challenge and advance the real lifecycle.
+        admin_events=page.request.get(BASE+'/api/admin/events')
+        assert admin_events.status==200,admin_events.text()
+        event=next((item for item in admin_events.json() if item.get('legacy_challenge_id')==challenge['id']),None)
+        assert event is not None, 'legacy challenge must have a linked lifecycle event'
+        event_id=event['id']
+        for next_status in ('ongoing','voting'):
+            transition=page.request.post(BASE+f'/api/admin/events/{event_id}/transition',data=json.dumps({
+                'to_status':next_status
+            }),headers={'Content-Type':'application/json'})
+            assert transition.status==200,transition.text()
+        # Configure a valid voting window that includes this browser run's current time.
+        window_now=datetime.now(timezone.utc)
+        windows=page.request.patch(BASE+f'/api/admin/events/{event_id}/windows',data=json.dumps({
+            'signup_starts_at':event['starts_at'],
+            'signup_ends_at':(window_now+timedelta(minutes=5)).isoformat(),
+            'voting_starts_at':(window_now-timedelta(minutes=1)).isoformat(),
+            'voting_ends_at':event['ends_at'],
+        }),headers={'Content-Type':'application/json'})
+        assert windows.status==200,windows.text()
+        lifecycle_detail=page.request.get(BASE+'/api/challenges/'+challenge['id']).json()
+        assert lifecycle_detail['lifecycle_status']=='voting',lifecycle_detail
         page.goto(BASE+'/challenges/'+challenge['id'])
-        page.locator('.entry-vote').first.click()
+        vote_button=page.locator('.entry-vote').first
+        vote_button.wait_for(state='visible')
+        assert vote_button.is_enabled(), 'vote button must be enabled inside the configured voting window'
+        vote_button.click()
         page.get_by_role('status').filter(has_text='投票成功').wait_for()
         vote_detail=page.request.get(BASE+'/api/challenges/'+challenge['id']).json()
         assert vote_detail['vote_count']==1

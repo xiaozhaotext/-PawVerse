@@ -30,6 +30,21 @@ def current_user(request:Request, db:Session=Depends(db_session)):
     if is_user_suspended(user):
         raise HTTPException(403,'账号已被平台停用')
     return user
+def optional_current_user(request:Request, db:Session=Depends(db_session)):
+    """Return the authenticated user when a valid session exists; anonymous requests remain public."""
+    token=request.cookies.get('paw_session','')
+    if not token:
+        return None
+    session=db.query(UserSession).filter_by(token_hash=digest(token)).first()
+    if not session or session.expires_at<now():
+        return None
+    user=db.get(User,session.user_id)
+    if not user:
+        return None
+    if is_user_suspended(user):
+        raise HTTPException(403,'账号已被平台停用')
+    return user
+
 def issue(db,user,response):
     token=secrets.token_urlsafe(32)
     db.add(UserSession(user_id=user.id,token_hash=digest(token),expires_at=now()+timedelta(days=7)))
