@@ -104,6 +104,10 @@ def main():
         assert result_response.json()['status']=='results_published'
         page.reload();page.get_by_text('人气作品').wait_for()
         page.screenshot(path=str(SHOTS/'05-community-challenge.png'),full_page=True)
+        participant_page.goto(BASE+'/profile')
+        participant_page.get_by_role('heading',name='我的荣誉').wait_for()
+        participant_page.get_by_text('人气作品').wait_for()
+        assert participant_page.request.get(BASE+'/api/achievements').status==200
         participant_context.close()
 
         page.set_viewport_size({'width':390,'height':844})
