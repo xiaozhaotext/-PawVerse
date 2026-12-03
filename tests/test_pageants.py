@@ -139,6 +139,13 @@ def test_pageant_full_online_lifecycle_and_pet_honor_archive(client):
     assert honors.json()[0]['label']=='春日人气萌宠'
     published_public=client.get(f'/api/pageants/{pageant_id}')
     assert published_public.json()['entries'][0]['award_label']=='春日人气萌宠'
+    wall=client.get('/api/honors/wall')
+    assert wall.status_code==200
+    assert len(wall.json())==1 and wall.json()[0]['label']=='春日人气萌宠'
+    tower=client.get('/api/memorial-tower/honors')
+    assert tower.status_code==200
+    assert any(x['kind']=='official_honor' and x['label']=='春日人气萌宠' for x in tower.json()['items'])
+    assert any(x['kind']=='milestone' and x['label']=='线上选美参赛' for x in tower.json()['items'])
     with Session() as db:
         assert db.query(EventAward).filter_by(challenge_entry_id=entry_id).count()==1
         assert db.query(Growth).filter_by(pet_id=pet_id,title='获得活动荣誉').count()==1
