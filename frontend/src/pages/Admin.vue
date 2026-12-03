@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed,onMounted,ref} from 'vue'
 import {api} from '../api/client.mjs'
-const tab=ref('overview'),loading=ref(false),error=ref(''),success=ref(''),query=ref('')
+const tab=ref('overview'),loading=ref(false),error=ref(''),success=ref(''),query=ref(''),needsAdmin=ref(false),setupCode=ref(''),claiming=ref(false)
 const dashboard=ref<any>({}),users=ref<any[]>([]),pets=ref<any[]>([]),logs=ref<any[]>([]),assets=ref<any>({}),challenges=ref<any[]>([]),awardEntryId=ref(''),awardLabel=ref('')
 const challengeForm=ref({title:'春日穿搭挑战',description:'晒出宠物最喜欢的春日造型。',rules:'每位用户每场活动提交一份作品；每位用户每场活动可投一票；不可为自己的作品投票。',starts_at:'',ends_at:''})
 const config=ref<any>({pages:{home:{title:'它的每一面，都值得被珍藏。',subtitle:'给现实里的小伙伴，一个数字世界的家。',hero_image:'',published:true}},settings:{site_name:'PawVerse 爪宇宙',tagline:'陪它走过一生。',logo_url:'',announcement:'',customer_service:''},features:{},content:{announcement_title:'',announcement_body:'',banners:[],announcements:[]}})
@@ -11,7 +11,9 @@ const filteredUsers=computed(()=>users.value.filter(u=>(u.name+' '+u.email).toLo
 const filteredPets=computed(()=>pets.value.filter(p=>(p.name+' '+p.owner).toLowerCase().includes(query.value.toLowerCase())))
 const groups=computed(()=>[...new Set(tabs.map(t=>t.group))])
 async function load(){
- loading.value=true;error.value=''
+ loading.value=true;error.value='';needsAdmin.value=false
+ try{const auth=await fetch('/api/admin/me',{credentials:'same-origin'});if(auth.status===403){needsAdmin.value=true;return}if(auth.status===401){error.value='登录状态已失效，请重新登录';return}if(!auth.ok)throw new Error('管理员状态检查失败')}catch(e:any){error.value=e.message;return}finally{loading.value=false}
+ loading.value=true
  try{
   const [d,c]=await Promise.all([api('/admin/dashboard'),api('/admin/config')])
   dashboard.value=d;config.value={...config.value,...c,pages:{home:{...config.value.pages.home,...c.pages?.home}},settings:{...config.value.settings,...c.settings},content:{...config.value.content,...c.content}}
@@ -36,12 +38,13 @@ async function suspend(u:any){
  try{await api('/admin/users/'+u.id+'/status',{method:'POST',body:JSON.stringify({suspended:!u.suspended})});u.suspended=!u.suspended;success.value='用户状态已更新'}
  catch(e:any){error.value=e.message}
 }
+async function claimAdmin(){claiming.value=true;error.value='';try{await api('/admin/claim',{method:'POST',body:JSON.stringify({setup_code:setupCode.value})});setupCode.value='';needsAdmin.value=false;success.value='管理员初始化成功';await load()}catch(e:any){error.value=e.message}finally{claiming.value=false}}
 function hasAwardTarget(item:any){return item.entries.some((entry:any)=>entry.id===awardEntryId.value)}
 function select(id:string){tab.value=id;query.value='';load()}
 onMounted(load)
 </script>
 <template>
-<div class="admin">
+<section v-if="needsAdmin" class="admin-bootstrap panel"><div class="eyebrow">PAWVERSE FIRST-RUN SETUP</div><h1>初始化平台管理员</h1><p>当前登录账号尚无管理员权限。请打开电脑上的 %LOCALAPPDATA%\PawVerse\admin-setup.txt，复制其中的一次性初始化码。</p><label>管理员初始化码<input v-model.trim="setupCode" type="password" autocomplete="off" placeholder="粘贴初始化码"></label><p v-if="error" class="error">{{error}}</p><button :disabled="claiming||setupCode.length<16" @click="claimAdmin">{{claiming ? "正在初始化…" : "设为平台管理员"}}</button><p class="muted">初始化成功后，当前账号获得平台管理权限；其他注册用户仍是普通用户。</p></section><div v-else class="admin">
  <aside class="admin-sidebar">
   <RouterLink to="/dashboard" class="admin-brand"><span class="admin-brand-mark">✿</span><span>PAWVERSE<small>ADMIN CONSOLE</small></span></RouterLink>
   <div class="admin-workspace"><span class="workspace-avatar">P</span><span><strong>爪宇宙运营中心</strong><small>平台工作空间</small></span><span class="workspace-more">⌄</span></div>
@@ -101,4 +104,4 @@ onMounted(load)
 .challenge-admin-create{max-width:850px}.challenge-admin-dates{display:grid;grid-template-columns:1fr 1fr;gap:14px}.challenge-admin-item{margin-top:14px}.challenge-admin-heading{display:flex;justify-content:space-between;gap:15px;align-items:flex-start}.challenge-admin-heading h3{font-size:14px;margin:0 0 4px}.challenge-admin-heading p{font-size:10px;margin:0}.challenge-admin-status{font-size:9px;border-radius:20px;padding:6px 10px;white-space:nowrap;background:#f5eff1;color:#907e86}.challenge-admin-status.active{background:#edf5ef;color:#6a9676}.challenge-admin-status.closed{background:#f7f0e5;color:#9a8059}.challenge-admin-status.results_published{background:#f2edf8;color:#8e78a5}.challenge-admin-stats{display:flex;gap:20px;flex-wrap:wrap;border-top:1px solid #f2e9ec;border-bottom:1px solid #f2e9ec;padding:12px 0;margin:14px 0;font-size:9px;color:#9c8b92}.challenge-admin-stats strong{font-size:11px;color:#62535a;margin-left:4px}.challenge-admin-actions{display:flex;gap:8px}.challenge-admin-actions button{min-height:32px}.challenge-admin-entries{margin-top:13px;border-top:1px solid #f2e9ec}.challenge-admin-entry{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f5eef0;font-size:10px}.challenge-admin-entry strong{margin-left:auto;font-size:9px;color:#9a8790;font-weight:550}.challenge-admin-entry button{min-height:27px}.challenge-award-editor{display:flex;gap:9px;margin-top:12px}.challenge-award-editor input{max-width:300px;font-size:10px}.challenge-award-editor button{min-height:36px}
 @media(max-width:760px){.challenge-admin-dates{grid-template-columns:1fr}.challenge-admin-stats{gap:10px}.challenge-admin-heading{flex-direction:column}.challenge-admin-entry{flex-wrap:wrap}.challenge-award-editor{flex-direction:column}.challenge-award-editor input{max-width:none}}
 
-</style>
+.admin-bootstrap{max-width:560px;margin:8vh auto;padding:34px}.admin-bootstrap h1{font-size:26px;margin:12px 0}.admin-bootstrap p{line-height:1.8;color:#8e7c84}.admin-bootstrap label{display:grid;gap:8px;margin:22px 0 12px}.admin-bootstrap input{width:100%;padding:13px;border:1px solid #eadde2;border-radius:12px}.admin-bootstrap button{padding:12px 20px;border:0;border-radius:12px;background:#b96f8e;color:white}.admin-bootstrap button:disabled{opacity:.5}.admin-bootstrap .muted{font-size:12px;margin-top:16px}</style>
