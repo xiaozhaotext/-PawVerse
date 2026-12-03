@@ -9,8 +9,8 @@ from .admin import admin
 from ..models import MemorialLead, MemorialLeadFollowup, Pet, User
 from ..security import current_user
 
-router=APIRouter(prefix='/api',tags=['memorial-service-leads'])
-admin_router=APIRouter(prefix='/api/admin/memorial-leads',tags=['admin-memorial-leads'])
+router=APIRouter(tags=['memorial-service-leads'])
+admin_router=APIRouter(prefix='/admin/memorial-leads',tags=['admin-memorial-leads'])
 
 def _now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
