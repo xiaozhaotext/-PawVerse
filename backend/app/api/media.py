@@ -25,7 +25,7 @@ def recognize(pet_id:str,user:User=Depends(current_user),db:Session=Depends(db_s
     pet_owned(db,pet_id,user);raise HTTPException(503,'云端视觉识别尚未配置；照片上传与人工描述可用')
 
 @router.get('/media/{kind}/{item_id}')
-def media(kind:str,item_id:str,user:User|None=Depends(optional_current_user),db:Session=Depends(db_session),request:Request|None=None):
+def media(kind:str,item_id:str,user:User|None=Depends(optional_current_user),db:Session=Depends(db_session),request:Request=None):
     # Keep the historical positional call shape: media(kind, id, user, db).
     # Cookie parsing is only a fallback for direct/legacy invocations without a resolved user.
     if user is None and request is not None:
