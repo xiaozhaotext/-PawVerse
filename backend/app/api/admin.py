@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from ..core import db_session, STORAGE
 from ..models import User, Pet, Work, Job, Outfit, Audit
+from ..security import current_user as authenticated_user
+import hmac
 from ..security import current_user
 
 router = APIRouter(prefix='/api/admin', tags=['admin'])
@@ -27,10 +29,34 @@ def save_config(data):
     tmp=CONFIG.with_suffix('.tmp')
     tmp.write_text(json.dumps(data,ensure_ascii=False,indent=2),'utf-8')
     tmp.replace(CONFIG)
-def admin(user=Depends(current_user)):
+def admin(user=Depends(authenticated_user)):
     allowed={x.strip().lower() for x in os.getenv('PAW_ADMIN_EMAILS','').split(',') if x.strip()}
-    if not allowed or user.email.lower() not in allowed: raise HTTPException(403,'当前账号没有平台管理员权限，请配置 PAW_ADMIN_EMAILS')
+    if user.role != 'super_admin' and user.email.lower() not in allowed:
+        raise HTTPException(403,'当前账号尚未获得平台管理员权限。请完成首次管理员初始化。')
     return user
+
+class AdminClaimInput(BaseModel):
+    setup_code: str = Field(min_length=16,max_length=128)
+
+@router.post('/claim')
+def claim_admin(body:AdminClaimInput, db:Session=Depends(db_session), user=Depends(authenticated_user)):
+    # One-time local desktop bootstrap. The launcher creates this random secret
+    # in the user's private LOCALAPPDATA folder; public deployments keep using
+    # the explicit PAW_ADMIN_EMAILS allowlist.
+    setup_file=STORAGE.parent/'admin-setup.txt'
+    if not setup_file.exists():
+        raise HTTPException(410,'管理员初始化凭证不存在或已使用')
+    expected=setup_file.read_text('utf-8').strip()
+    if not expected or not hmac.compare_digest(body.setup_code.strip(),expected):
+        raise HTTPException(403,'管理员初始化码不正确')
+    if db.query(User).filter(User.role=='super_admin').count():
+        raise HTTPException(409,'平台管理员已经初始化')
+    user.role='super_admin'
+    db.add(Audit(user_id=user.id,action='bootstrap_first_super_admin'))
+    db.commit()
+    try: setup_file.unlink()
+    except OSError: pass
+    return {'success':True,'role':user.role,'message':'管理员初始化成功，请重新进入管理后台。'}
 class ConfigInput(BaseModel):
     value: dict
 class StatusInput(BaseModel):
