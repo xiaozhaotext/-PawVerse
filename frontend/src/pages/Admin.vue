@@ -21,7 +21,7 @@ async function load(){
   if(tab.value==='pets')pets.value=await api('/admin/pets')
   if(tab.value==='assets')assets.value=await api('/admin/assets')
   if(tab.value==='challenges')challenges.value=await api('/admin/challenges')
-  if(tab.value==='pageants')pageants.value=await api('/admin/pageants')
+  if(tab.value==='pageants'){pageants.value=await api('/admin/pageants');for(const p of pageants.value)for(const e of p.entries||[])pageantScoreInputs.value[e.id]??={score:e.judge_average||0,comment:''}}
   if(tab.value==='eventEngine'){const [t,e,u]=await Promise.all([api('/admin/event-templates'),api('/admin/events'),api('/admin/users')]);eventTemplates.value=t;eventInstances.value=e;eventUsers.value=u;if(!eventCreate.value.template_id&&t.length)eventCreate.value.template_id=t[0].id;if(!watermarkUserId.value&&u.length)watermarkUserId.value=u[0].id}
   if(tab.value==='marathons')marathons.value=await api('/admin/marathons')
   if(tab.value==='logs')logs.value=await api('/admin/logs')
