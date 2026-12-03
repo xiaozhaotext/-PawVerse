@@ -15,3 +15,7 @@ router.include_router(event_router)
 
 from .marathons import router as marathon_router
 router.include_router(marathon_router)
+
+from .commerce import router as commerce_router, admin_router as commerce_admin_router
+router.include_router(commerce_router)
+router.include_router(commerce_admin_router)
