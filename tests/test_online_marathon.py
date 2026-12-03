@@ -121,7 +121,7 @@ def test_online_marathon_permissions_and_validation(client):
         app.dependency_overrides.pop(admin,None)
 
 
-def test_online_marathon_rejects_another_users_photo(client):
+def test_online_marathon_rejects_another_users_photo(client,monkeypatch):
     admin_user=_admin(client)
     from app.main import app
     base=datetime(2026,12,1,8,0,tzinfo=timezone.utc)
@@ -139,8 +139,7 @@ def test_online_marathon_rejects_another_users_photo(client):
         runner=db.query(User).filter_by(email='photo-owner-runner@example.com').one()
         pet=Pet(user_id=runner.id,name='证据宠物',species='dog');db.add(pet);db.commit();pet_id=pet.id
     from app.api import marathons as marathon_module
-    original=marathon_module._now
-    marathon_module._now=lambda:base.replace(tzinfo=None)
+    monkeypatch.setattr(marathon_module,'_now',lambda:base.replace(tzinfo=None))
     assert client.post(f'/api/marathons/{mid}/join',json={'pet_id':pet_id}).status_code==201
     other=TestClient(app)
     register(other,'photo-other-owner@example.com')
@@ -149,7 +148,7 @@ def test_online_marathon_rejects_another_users_photo(client):
         other_pet=Pet(user_id=owner.id,name='别人的宠物',species='cat');db.add(other_pet);db.commit();other_pet_id=other_pet.id
     foreign_photo=_upload_photo(other,other_pet_id)
     monkeypatch_clock=base+timedelta(minutes=2)
-    marathon_module._now=lambda:monkeypatch_clock.replace(tzinfo=None)
+    monkeypatch.setattr(marathon_module,'_now',lambda:monkeypatch_clock.replace(tzinfo=None))
     try:
         app.dependency_overrides[admin]=lambda:admin_user
         assert client.post(f'/api/admin/marathons/{mid}/start').status_code==200
@@ -158,7 +157,6 @@ def test_online_marathon_rejects_another_users_photo(client):
             'checkin_date':start.date().isoformat(),'distance_m':1000,'photo_id':foreign_photo})
         assert response.status_code==403,response.text
     finally:
-        marathon_module._now=original
         app.dependency_overrides.pop(admin,None)
 
 
