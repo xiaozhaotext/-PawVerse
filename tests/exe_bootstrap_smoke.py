@@ -27,7 +27,7 @@ def main():
         page.get_by_role('link',name='初始化管理后台').click()
         page.get_by_label('管理员初始化码').fill(token)
         page.get_by_role('button',name='设为平台管理员').click()
-        page.get_by_role('heading',name='平台概览').wait_for(timeout=15000)
+        page.get_by_role('heading',name='数据总览').wait_for(timeout=15000)
         assert page.request.get(BASE+'/api/admin/me').status==200
         assert not SETUP.exists(), 'setup file must be deleted after successful claim'
         page.screenshot(path=str(SHOTS/'exe-admin-bootstrap.png'),full_page=True)
