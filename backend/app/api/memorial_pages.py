@@ -112,7 +112,8 @@ def get_own_memorial(pet_id:str,user=Depends(current_user),db:Session=Depends(db
     return _page_view(db,page,include_private=True)
 
 @router.patch('/memorial-pages/{page_id}')
-def edit_memorial(page_id:str,data:MemorialEdit,user=Depends(current_user),db:Session=Depends(db_session)):
+def edit_memorial(page_id:str,data:MemorialEdit,user=Depends(optional_current_user),db:Session=Depends(db_session)):
+    if user is None:raise HTTPException(404,'纪念页不存在')
     page=db.query(MemorialPage).filter_by(id=page_id,owner_user_id=user.id).first()
     if not page:raise HTTPException(404,'纪念页不存在')
     if data.memorial_text is not None:page.memorial_text=data.memorial_text.strip()
