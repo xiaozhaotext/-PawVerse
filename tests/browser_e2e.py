@@ -28,6 +28,7 @@ def main():
         assert not setup_file.exists(), 'one-time admin credential was not removed after claim'
         page.screenshot(path=str(SHOTS/'00-admin-bootstrap.png'),full_page=True)
         assert page.request.get(BASE+'/api/admin/me').status==200
+        page.goto(BASE+'/dashboard')
         page.get_by_role('link',name='创建第一只宠物').click()
         page.get_by_label('它叫什么名字？').fill('豆包')
         page.get_by_label('它的小性格').fill('喜欢晒太阳，也喜欢和你玩')
