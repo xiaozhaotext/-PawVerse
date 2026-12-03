@@ -28,17 +28,15 @@ TRANSITIONS={'draft':'signup_open','signup_open':'ongoing','ongoing':'voting','v
 STAGE_FOR_STATUS={'signup_open':'warmup','ongoing':'collection','voting':'amplification','ended':'wrapup'}
 
 def _event_view(db, event):
-    now=datetime.now(timezone.utc).replace(tzinfo=None)
     stages=db.query(EventStage).filter_by(event_id=event.id).order_by(EventStage.starts_at).all()
+    active_stage=STAGE_FOR_STATUS.get(event.status)
     stage_data=[]
     for stage in stages:
-        state=_stage_status(stage,now)
-        if stage.status != state:
-            stage.status=state
+        state='completed' if event.status=='results_published' or (event.status=='ended' and stage.stage_key!='wrapup') else ('active' if stage.stage_key==active_stage else 'pending')
         stage_data.append({**view(stage),'status':state})
-    db.flush()
     current=next((x for x in stage_data if x['status']=='active'),None)
-    return {**view(event),'current_stage':current['stage_key'] if current else ('completed' if stage_data and all(x['status']=='completed' for x in stage_data) else 'pending'),'stages':stage_data}
+    return {**view(event),'current_stage':current['stage_key'] if current else ('completed' if event.status=='results_published' else 'pending'),'stages':stage_data,
+            'transition_history':[view(x) for x in db.query(EventTransition).filter_by(event_id=event.id).order_by(EventTransition.created_at).all()]}
 
 class TemplateInput(BaseModel):
     name:str=Field(min_length=2,max_length=100)
