@@ -152,6 +152,7 @@ def test_pageant_cannot_accept_entries_or_votes_outside_lifecycle(client):
         with Session() as db:
             event=db.get(Event,created.json()['event_id'])
             assert db.query(EventStage).filter_by(event_id=event.id).count()==4
+        register(client,'boundary-user@example.com')
         closed=client.post(f'/api/challenges/{pid}/entries',json={'pet_id':'not-owned','work_id':'not-owned','caption':'x'})
         assert closed.status_code==409
         hidden=client.get(f'/api/pageants/{pid}')
