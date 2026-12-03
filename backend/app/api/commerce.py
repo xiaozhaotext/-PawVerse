@@ -79,8 +79,8 @@ def product_detail(product_id:str,db:Session=Depends(db_session)):
     return _product_view(row)
 
 @router.post('/products/{product_id}/cps-click')
-def cps_click(product_id:str,body:CpsClickInput,user=Depends(current_user),db:Session=Depends(db_session)):
-    pet=pet_owned(db,body.pet_id,user)
+def cps_click(product_id:str,pet_id:str=Form(...),user=Depends(current_user),db:Session=Depends(db_session)):
+    pet=pet_owned(db,pet_id,user)
     row=db.get(CommerceProduct,product_id)
     if not row or row.status!='active' or row.product_type!='physical_cps':raise HTTPException(404,'CPS 商品不存在或已下架')
     parsed=urlparse(row.external_url)
