@@ -173,6 +173,7 @@ def checkin_marathon(marathon_id:str,data:CheckinInput,user:User=Depends(current
         raise HTTPException(422,'打卡日期必须在活动周期内且不能是未来日期')
     participant=db.query(MarathonParticipant).filter_by(marathon_id=row.id,user_id=user.id).first()
     if not participant: raise HTTPException(403,'请先报名本场马拉松')
+    if participant.status=='completed': raise HTTPException(409,'本场马拉松已完赛，不能继续提交打卡')
     photo=db.get(Photo,data.photo_id)
     if not photo: raise HTTPException(422,'请先上传打卡照片，照片凭证不存在')
     photo_pet=db.get(Pet,photo.pet_id)
@@ -226,6 +227,5 @@ def marathon_certificate(marathon_id:str,user:User=Depends(current_user),db:Sess
     completion=db.query(MarathonCompletion).filter_by(participant_id=participant.id).first()
     if not completion: raise HTTPException(409,'尚未达到完赛里程，暂不能领取证书')
     pet=db.get(Pet,participant.pet_id)
-    total=db.query(func.coalesce(func.sum(MarathonCheckin.distance_m),0)).filter_by(participant_id=participant.id).scalar() or 0
     return {'certificate_code':completion.certificate_code,'marathon_title':row.title,'pet_name':pet.name if pet else '宠物',
-        'completed_km':completion.completed_km,'completed_m':int(total),'issued_at':completion.created_at.isoformat()}
+        'completed_km':completion.completed_km,'completed_m':completion.completed_m,'issued_at':completion.created_at.isoformat()}
