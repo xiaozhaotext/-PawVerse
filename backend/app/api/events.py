@@ -182,7 +182,9 @@ def _archive_legacy_challenge(db, event, user, challenge):
                 db.add(Notification(user_id=entry.user_id, message=notice_text))
 
 def _transition(db, row, user, to_status, note=''):
-    expected = TRANSITIONS.get(row.status)
+    template = db.get(EventTemplate, row.template_id) if row.template_id else None
+    # Online marathons have no voting stage: signup -> active challenge -> ended.
+    expected = 'ended' if template and template.category == 'marathon' and row.status == 'ongoing' else TRANSITIONS.get(row.status)
     if expected != to_status:
         raise HTTPException(409, f'非法状态跳转：{row.status} → {to_status}；下一合法状态为 {expected or "无"}')
     if not db.query(EventStage).filter_by(event_id=row.id).count():
