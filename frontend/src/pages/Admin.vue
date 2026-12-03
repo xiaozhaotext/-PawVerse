@@ -2,10 +2,10 @@
 import {computed,onMounted,ref} from 'vue'
 import {api} from '../api/client.mjs'
 const tab=ref('overview'),loading=ref(false),error=ref(''),success=ref(''),query=ref(''),needsAdmin=ref(false),bootstrapClosed=ref(false),setupCode=ref(''),claiming=ref(false)
-const dashboard=ref<any>({}),users=ref<any[]>([]),pets=ref<any[]>([]),logs=ref<any[]>([]),assets=ref<any>({}),challenges=ref<any[]>([]),awardEntryId=ref(''),awardLabel=ref(''),eventTemplates=ref<any[]>([]),eventInstances=ref<any[]>([]),eventUsers=ref<any[]>([]),eventForm=ref<any>({name:'14天穿搭挑战模板',category:'community',duration_days:14,watermark_enabled:true}),eventCreate=ref<any>({template_id:'',title:'春日穿搭挑战',description:'晒出宠物最喜欢的春日造型。',starts_at:''}),watermarkUserId=ref(''),watermarkLinks=ref<any>({}),attribution=ref<any>({})
+const dashboard=ref<any>({}),users=ref<any[]>([]),pets=ref<any[]>([]),logs=ref<any[]>([]),assets=ref<any>({}),challenges=ref<any[]>([]),awardEntryId=ref(''),awardLabel=ref(''),eventTemplates=ref<any[]>([]),eventInstances=ref<any[]>([]),eventUsers=ref<any[]>([]),eventForm=ref<any>({name:'14天穿搭挑战模板',category:'community',duration_days:14,watermark_enabled:true}),eventCreate=ref<any>({template_id:'',title:'春日穿搭挑战',description:'晒出宠物最喜欢的春日造型。',starts_at:''}),watermarkUserId=ref(''),watermarkLinks=ref<any>({}),attribution=ref<any>({}),marathons=ref<any[]>([]),marathonForm=ref<any>({title:'爪宇宙线上陪伴马拉松',description:'和宠物一起完成目标里程。',target_km:5,signup_starts_at:'',starts_at:'',ends_at:''})
 const challengeForm=ref({title:'春日穿搭挑战',description:'晒出宠物最喜欢的春日造型。',rules:'每位用户每场活动提交一份作品；每位用户每场活动可投一票；不可为自己的作品投票。',starts_at:'',ends_at:''})
 const config=ref<any>({pages:{home:{title:'它的每一面，都值得被珍藏。',subtitle:'给现实里的小伙伴，一个数字世界的家。',hero_image:'',published:true}},settings:{site_name:'PawVerse 爪宇宙',tagline:'陪它走过一生。',logo_url:'',announcement:'',customer_service:''},features:{},content:{announcement_title:'',announcement_body:'',banners:[],announcements:[]}})
-const tabs=[{id:'overview',label:'数据总览',icon:'◫',group:'工作台'},{id:'users',label:'用户管理',icon:'♙',group:'用户与内容'},{id:'pets',label:'宠物档案',icon:'♡',group:'用户与内容'},{id:'challenges',label:'活动管理',icon:'✿',group:'用户与内容'},{id:'eventEngine',label:'通用事件引擎',icon:'◷',group:'用户与内容'},{id:'pages',label:'页面装修',icon:'▧',group:'内容运营'},{id:'content',label:'内容管理',icon:'▤',group:'内容运营'},{id:'assets',label:'3D资产管理',icon:'◇',group:'内容运营'},{id:'features',label:'功能开关',icon:'◉',group:'平台配置'},{id:'settings',label:'站点设置',icon:'⚙',group:'平台配置'},{id:'logs',label:'管理员日志',icon:'≋',group:'平台配置'}]
+const tabs=[{id:'overview',label:'数据总览',icon:'◫',group:'工作台'},{id:'users',label:'用户管理',icon:'♙',group:'用户与内容'},{id:'pets',label:'宠物档案',icon:'♡',group:'用户与内容'},{id:'challenges',label:'活动管理',icon:'✿',group:'用户与内容'},{id:'eventEngine',label:'通用事件引擎',icon:'◷',group:'用户与内容'},{id:'marathons',label:'线上马拉松',icon:'↗',group:'用户与内容'},{id:'pages',label:'页面装修',icon:'▧',group:'内容运营'},{id:'content',label:'内容管理',icon:'▤',group:'内容运营'},{id:'assets',label:'3D资产管理',icon:'◇',group:'内容运营'},{id:'features',label:'功能开关',icon:'◉',group:'平台配置'},{id:'settings',label:'站点设置',icon:'⚙',group:'平台配置'},{id:'logs',label:'管理员日志',icon:'≋',group:'平台配置'}]
 const title=computed(()=>tabs.find(x=>x.id===tab.value)?.label||'平台管理')
 const filteredUsers=computed(()=>users.value.filter(u=>(u.name+' '+u.email).toLowerCase().includes(query.value.toLowerCase())))
 const filteredPets=computed(()=>pets.value.filter(p=>(p.name+' '+p.owner).toLowerCase().includes(query.value.toLowerCase())))
@@ -22,6 +22,7 @@ async function load(){
   if(tab.value==='assets')assets.value=await api('/admin/assets')
   if(tab.value==='challenges')challenges.value=await api('/admin/challenges')
   if(tab.value==='eventEngine'){const [t,e,u]=await Promise.all([api('/admin/event-templates'),api('/admin/events'),api('/admin/users')]);eventTemplates.value=t;eventInstances.value=e;eventUsers.value=u;if(!eventCreate.value.template_id&&t.length)eventCreate.value.template_id=t[0].id;if(!watermarkUserId.value&&u.length)watermarkUserId.value=u[0].id}
+  if(tab.value==='marathons')marathons.value=await api('/admin/marathons')
   if(tab.value==='logs')logs.value=await api('/admin/logs')
  }catch(e:any){error.value=e.message||'加载失败'}finally{loading.value=false}
 }
@@ -30,6 +31,8 @@ async function challengeStatus(item:any,status:string){try{await api('/admin/cha
 async function awardChallenge(item:any){try{await api('/admin/challenges/'+item.id+'/awards',{method:'POST',body:JSON.stringify({entry_id:awardEntryId.value,award_label:awardLabel.value})});success.value='荣誉已保存';awardEntryId.value='';awardLabel.value='';challenges.value=await api('/admin/challenges')}catch(e:any){error.value=e.message}}
 async function publishResults(item:any){try{await api('/admin/challenges/'+item.id+'/publish-results',{method:'POST'});success.value='活动结果已发布';challenges.value=await api('/admin/challenges')}catch(e:any){error.value=e.message}}
 
+async function createMarathon(){try{const row=await api('/admin/marathons',{method:'POST',body:JSON.stringify({...marathonForm.value,signup_starts_at:new Date(marathonForm.value.signup_starts_at).toISOString(),starts_at:new Date(marathonForm.value.starts_at).toISOString(),ends_at:new Date(marathonForm.value.ends_at).toISOString()})});marathons.value.unshift(row);success.value='线上马拉松草稿已创建'}catch(e:any){error.value=e.message}}
+async function marathonAction(item:any,action:string){try{const row=await api('/admin/marathons/'+item.id+'/'+action,{method:'POST'});Object.assign(item,row);success.value='线上马拉松操作成功';marathons.value=await api('/admin/marathons')}catch(e:any){error.value=e.message}}
 async function createEventTemplate(){try{const row=await api('/admin/event-templates',{method:'POST',body:JSON.stringify(eventForm.value)});eventTemplates.value.unshift(row);eventCreate.value.template_id=row.id;success.value='活动模板已保存'}catch(e:any){error.value=e.message}}
 async function createEventInstance(){try{const row=await api('/admin/events',{method:'POST',body:JSON.stringify({...eventCreate.value,starts_at:new Date(eventCreate.value.starts_at).toISOString()})});eventInstances.value.unshift(row);success.value='活动草稿已生成，SOP阶段已自动拆分'}catch(e:any){error.value=e.message}}
 async function publishEventInstance(item:any){try{const row=await api('/admin/events/'+item.id+'/publish',{method:'POST'});Object.assign(item,row);success.value='活动已进入报名中'}catch(e:any){error.value=e.message}}
@@ -132,6 +135,31 @@ onMounted(load)
     <div v-for="row in attribution[item.id]||[]" :key="row.code" class="challenge-admin-entry"><strong>{{row.code}}</strong><span>访问 {{row.counts.visit}} · 报名 {{row.counts.signup}} · 投稿 {{row.counts.submit}} · 投票 {{row.counts.vote}} · 分享 {{row.counts.share}}</span></div>
    </section>
    <section v-if="!eventInstances.length" class="admin-surface table-empty">还没有通用活动实例，请先创建模板和活动。</section>
+  </template>
+  <template v-else-if="tab==='marathons'">
+   <div class="admin-section-heading"><div><h2>线上马拉松运营</h2><p>只建设线上参与、每日打卡、累计里程和完赛证书；本阶段不包含线下站点。</p></div><span class="editor-tag">P2 · ONLINE ONLY</span></div>
+   <section class="admin-surface cms-form">
+    <div class="surface-heading"><div><h3>创建线上马拉松</h3><p>报名开放、活动开始和活动结束时间必须依次递增。</p></div><span class="cms-icon">↗</span></div>
+    <label>活动名称<input v-model="marathonForm.title" maxlength="120"></label>
+    <label>活动介绍<textarea v-model="marathonForm.description" maxlength="2000"></textarea></label>
+    <label>完赛目标（公里）<input v-model.number="marathonForm.target_km" type="number" min="1" max="500"></label>
+    <label>报名开放时间<input v-model="marathonForm.signup_starts_at" type="datetime-local"></label>
+    <label>马拉松开始时间<input v-model="marathonForm.starts_at" type="datetime-local"></label>
+    <label>马拉松结束时间<input v-model="marathonForm.ends_at" type="datetime-local"></label>
+    <button class="admin-primary-button" :disabled="!marathonForm.title||!marathonForm.signup_starts_at||!marathonForm.starts_at||!marathonForm.ends_at" @click="createMarathon">创建线上马拉松</button>
+   </section>
+   <div class="admin-section-heading"><div><h2>活动列表</h2><p>按统一事件状态机推进：报名 → 进行中 → 已结束 → 结果发布。</p></div></div>
+   <section v-for="item in marathons" :key="item.id" class="admin-surface challenge-admin-item">
+    <div class="challenge-admin-heading"><div><h3>{{item.title}}</h3><p>{{item.description}}</p></div><span class="challenge-admin-status">{{eventStatusLabel[item.event_status]||item.event_status}}</span></div>
+    <div class="challenge-admin-stats"><span>目标里程 <strong>{{item.target_km}} km</strong></span><span>参与人数 <strong>{{item.participant_count}}</strong></span><span>活动周期 {{new Date(item.starts_at).toLocaleDateString()}} — {{new Date(item.ends_at).toLocaleDateString()}}</span></div>
+    <div class="challenge-admin-actions">
+     <button v-if="item.event_status==='draft'" class="admin-primary-button" @click="marathonAction(item,'publish')">开放报名</button>
+     <button v-if="item.event_status==='signup_open'" class="admin-primary-button" @click="marathonAction(item,'start')">开始马拉松</button>
+     <button v-if="item.event_status==='ongoing'" class="admin-action danger-action" @click="marathonAction(item,'end')">结束马拉松</button>
+     <button v-if="item.event_status==='ended'" class="admin-primary-button" @click="marathonAction(item,'publish-results')">发布完赛结果</button>
+    </div>
+   </section>
+   <section v-if="!marathons.length" class="admin-surface table-empty">还没有线上马拉松。</section>
   </template>
   <template v-else-if="tab==='pages'"><div class="admin-section-heading"><div><h2>首页页面装修</h2><p>调整首页首屏内容，保存后公开首页将读取已发布配置。</p></div><span class="editor-tag">HOME PAGE EDITOR</span></div><div class="cms-layout"><section class="admin-surface cms-form"><div class="surface-heading"><div><h3>首屏内容</h3><p>首页 Hero 区域文案与图片地址</p></div><span class="cms-icon">✎</span></div><label>首页主标题<input v-model="config.pages.home.title" maxlength="100" placeholder="填写首页主标题"></label><label>首页副标题<textarea v-model="config.pages.home.subtitle" maxlength="300" placeholder="简短介绍 PawVerse"></textarea></label><label>主视觉图片地址<input v-model="config.pages.home.hero_image" placeholder="https://..."></label><label class="admin-check"><input v-model="config.pages.home.published" type="checkbox"><span>发布首页配置</span></label><button class="admin-primary-button" @click="save('pages')">保存并发布配置 <span>↗</span></button><p class="form-tip">提示：目前首页文字已接入动态读取；图片字段保存后，前台图片展示适配仍需后续开发。</p></section><section class="cms-preview"><div class="preview-top"><span>LIVE PREVIEW</span><span class="preview-dot">● PREVIEW</span></div><div class="preview-window"><div class="preview-brand">✿ PAWVERSE</div><div class="preview-art">♡<i>✦</i></div><h3>{{config.pages.home.title}}</h3><p>{{config.pages.home.subtitle}}</p><span class="preview-button">开启我们的故事 ↗</span></div><div class="preview-caption">预览为编辑器内即时效果，保存后以线上前台渲染为准。</div></section></div></template>
   <template v-else-if="tab==='content'"><div class="admin-section-heading"><div><h2>内容管理</h2><p>维护公告与平台内容信息。</p></div></div><section class="admin-surface cms-form"><label>公告标题<input v-model="config.content.announcement_title" maxlength="120" placeholder="例如：PawVerse 新版本上线"></label><label>公告内容<textarea v-model="config.content.announcement_body" maxlength="5000" placeholder="输入公告正文"></textarea></label><button class="admin-primary-button" @click="save('content')">保存公告配置</button><p class="form-tip">公告内容目前完成配置保存，前台公告组件和定时发布功能尚未接入。</p></section></template>

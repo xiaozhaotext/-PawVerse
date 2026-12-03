@@ -206,3 +206,39 @@ class WorkEventTag(Row, Base):
     event_id=Column(ForeignKey('events.id',ondelete='CASCADE'),nullable=False,index=True)
     tag=Column(String(120),nullable=False)
     __table_args__=(UniqueConstraint('work_id','event_id',name='uq_work_event_tag'),)
+
+
+class Marathon(Row, Base):
+    __tablename__='marathons'
+    event_id=Column(ForeignKey('events.id',ondelete='CASCADE'),nullable=False,unique=True,index=True)
+    title=Column(String(120),nullable=False)
+    description=Column(Text,nullable=False,default='')
+    target_km=Column(Integer,nullable=False)
+    starts_at=Column(DateTime,nullable=False)
+    ends_at=Column(DateTime,nullable=False)
+    created_by=Column(ForeignKey('users.id',ondelete='SET NULL'),nullable=True)
+
+class MarathonParticipant(Row, Base):
+    __tablename__='marathon_participants'
+    marathon_id=Column(ForeignKey('marathons.id',ondelete='CASCADE'),nullable=False,index=True)
+    user_id=Column(ForeignKey('users.id',ondelete='CASCADE'),nullable=False,index=True)
+    pet_id=Column(ForeignKey('pets.id',ondelete='CASCADE'),nullable=False,index=True)
+    status=Column(String(20),nullable=False,default='registered')
+    __table_args__=(UniqueConstraint('marathon_id','user_id',name='uq_marathon_participant_user'),)
+
+class MarathonCheckin(Row, Base):
+    __tablename__='marathon_checkins'
+    participant_id=Column(ForeignKey('marathon_participants.id',ondelete='CASCADE'),nullable=False,index=True)
+    checkin_date=Column(String(10),nullable=False)
+    distance_m=Column(Integer,nullable=False)
+    photo_id=Column(ForeignKey('pet_photos.id',ondelete='SET NULL'),nullable=True,index=True)
+    source=Column(String(24),nullable=False,default='manual')
+    note=Column(String(300),nullable=False,default='')
+    __table_args__=(UniqueConstraint('participant_id','checkin_date',name='uq_marathon_checkin_day'),)
+
+class MarathonCompletion(Row, Base):
+    __tablename__='marathon_completions'
+    participant_id=Column(ForeignKey('marathon_participants.id',ondelete='CASCADE'),nullable=False,unique=True,index=True)
+    certificate_code=Column(String(32),nullable=False,unique=True,index=True)
+    completed_km=Column(Integer,nullable=False)
+    completed_m=Column(Integer,nullable=False,default=0)
