@@ -36,7 +36,9 @@ jobs:
         run: |
           python -m playwright install chromium
           python -m alembic -c backend/alembic.ini upgrade head
-          $env:PAW_ADMIN_EMAILS = 'acceptance-admin@example.com'
+          $env:PAW_STORAGE = "$env:RUNNER_TEMP/PawVerse/storage"
+          New-Item -ItemType Directory -Force (Split-Path $env:PAW_STORAGE) | Out-Null
+          Set-Content -Path (Join-Path (Split-Path $env:PAW_STORAGE) 'admin-setup.txt') -Value 'ci-first-admin-bootstrap-secret-1234567890' -NoNewline
           $server = Start-Process python -ArgumentList '-m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8766' -PassThru -WindowStyle Hidden
           try {
             $ready = $false
@@ -112,12 +114,29 @@ jobs:
               Get-Content "$env:LOCALAPPDATA/PawVerse/storage/startup.log" -ErrorAction SilentlyContinue
               throw "Packaged EXE failed health check"
             }
+            $setupFile = "$env:LOCALAPPDATA/PawVerse/admin-setup.txt"
+            if (-not (Test-Path $setupFile)) { throw "First-run admin setup code was not created" }
+            python tests/exe_bootstrap_smoke.py
+            if ($LASTEXITCODE -ne 0) { throw "Packaged EXE first-admin browser acceptance failed" }
           } finally {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           }
+          $proc2 = Start-Process -FilePath "$PWD/dist/PawVerse/PawVerse.exe" -PassThru -WindowStyle Hidden
+          try {
+            $ready2 = $false
+            for ($i=0; $i -lt 30; $i++) {
+              if ($proc2.HasExited) { throw "Packaged EXE failed on second clean launch" }
+              try { Invoke-RestMethod "http://127.0.0.1:8766/api/health" -TimeoutSec 2 | Out-Null; $ready2=$true; break } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready2) { throw "Packaged EXE second launch health check failed" }
+            if (Test-Path "$env:LOCALAPPDATA/PawVerse/admin-setup.txt") { throw "Admin bootstrap reopened after initialization" }
+          } finally { Stop-Process -Id $proc2.Id -Force -ErrorAction SilentlyContinue }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: PawVerse-Windows-x64
-          path: dist/PawVerse-Windows-x64.zip
+          path: |
+            dist/PawVerse-Windows-x64.zip
+            docs/screenshots/exe-admin-bootstrap.png
           if-no-files-found: error
           retention-days: 30
