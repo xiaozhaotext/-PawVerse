@@ -39,7 +39,10 @@ class ChallengeInput(BaseModel):
     rules: str = Field(default='',max_length=5000)
     starts_at: str = Field(min_length=10,max_length=40)
     ends_at: str = Field(min_length=10,max_length=40)
-    pageant_group: str = Field(default='mixed',pattern='^(cat|dog|mixed)    @model_validator(mode='after')
+    pageant_group: str = Field(default='mixed',pattern='^(cat|dog|mixed)$')
+    jury_weight: int = Field(default=70,ge=0,le=100)
+    public_vote_weight: int = Field(default=30,ge=0,le=100)
+    @model_validator(mode='after')
     def validate_window(self):
         try:
             start=datetime.fromisoformat(self.starts_at.replace('Z','+00:00'))
