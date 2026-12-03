@@ -32,7 +32,10 @@ async function publishResults(item:any){try{await api('/admin/challenges/'+item.
 
 async function createEventTemplate(){try{const row=await api('/admin/event-templates',{method:'POST',body:JSON.stringify(eventForm.value)});eventTemplates.value.unshift(row);eventCreate.value.template_id=row.id;success.value='活动模板已保存'}catch(e:any){error.value=e.message}}
 async function createEventInstance(){try{const row=await api('/admin/events',{method:'POST',body:JSON.stringify({...eventCreate.value,starts_at:new Date(eventCreate.value.starts_at).toISOString()})});eventInstances.value.unshift(row);success.value='活动草稿已生成，SOP阶段已自动拆分'}catch(e:any){error.value=e.message}}
-async function publishEventInstance(item:any){try{const row=await api('/admin/events/'+item.id+'/publish',{method:'POST'});Object.assign(item,row);success.value='通用活动已发布'}catch(e:any){error.value=e.message}}
+async function publishEventInstance(item:any){try{const row=await api('/admin/events/'+item.id+'/publish',{method:'POST'});Object.assign(item,row);success.value='活动已进入报名中'}catch(e:any){error.value=e.message}}
+async function transitionEventInstance(item:any,toStatus:string){try{const row=await api('/admin/events/'+item.id+'/transition',{method:'POST',body:JSON.stringify({to_status:toStatus,note:'运营后台推进'})});Object.assign(item,row);success.value='活动状态已推进至 '+toStatus}catch(e:any){error.value=e.message}}
+const nextEventStatus:any={signup_open:'ongoing',ongoing:'voting',voting:'ended',ended:'results_published'}
+const eventStatusLabel:any={draft:'草稿',signup_open:'报名中',ongoing:'进行中',voting:'投票中',ended:'已结束',results_published:'结果已发布'}
 async function createEventWatermark(item:any){try{const row=await api('/admin/events/'+item.id+'/watermarks',{method:'POST',body:JSON.stringify({owner_user_id:watermarkUserId.value,target_url:'/events/'+item.id})});watermarkLinks.value[item.id]=row.share_url;success.value='专属推广水印链接已生成'}catch(e:any){error.value=e.message}}
 async function loadAttribution(item:any){try{attribution.value[item.id]=await api('/admin/events/'+item.id+'/attribution')}catch(e:any){error.value=e.message}}
 async function save(section:string){
@@ -115,12 +118,12 @@ onMounted(load)
    </div>
    <div class="admin-section-heading"><div><h2>活动实例与阶段</h2><p>阶段状态由时间窗自动计算，所有时间按 UTC 存储。</p></div></div>
    <section v-for="item in eventInstances" :key="item.id" class="admin-surface challenge-admin-item">
-    <div class="challenge-admin-heading"><div><h3>{{item.title}}</h3><p>{{item.description}}</p></div><span :class="['challenge-admin-status',item.status]">{{item.status==='draft'?'草稿':'已发布'}}</span></div>
-    <div class="challenge-admin-stats"><span>周期 {{new Date(item.starts_at).toLocaleDateString()}} — {{new Date(item.ends_at).toLocaleDateString()}}</span><span>当前阶段 <strong>{{item.current_stage}}</strong></span></div>
+    <div class="challenge-admin-heading"><div><h3>{{item.title}}</h3><p>{{item.description}}</p></div><span :class="['challenge-admin-status',item.status]">{{eventStatusLabel[item.status]||item.status}}</span></div>
+    <div class="challenge-admin-stats"><span>周期 {{new Date(item.starts_at).toLocaleDateString()}} — {{new Date(item.ends_at).toLocaleDateString()}}</span><span>当前阶段 <strong>{{item.current_stage}}</strong></span><span>状态机 <strong>{{eventStatusLabel[item.status]||item.status}}</strong></span></div>
     <div class="challenge-admin-entries"><div v-for="stage in item.stages" :key="stage.id" class="challenge-admin-entry"><strong>{{stage.label}}</strong><span>{{new Date(stage.starts_at).toLocaleDateString()}} — {{new Date(stage.ends_at).toLocaleDateString()}}</span><b>{{stage.status==='active'?'进行中':stage.status==='completed'?'已完成':'待开始'}}</b></div></div>
-    <div class="challenge-admin-actions"><button v-if="item.status==='draft'" class="admin-primary-button" @click="publishEventInstance(item)">发布活动</button><button v-if="item.status==='published'" class="admin-action" @click="createEventWatermark(item)">为推广人生成水印链接</button><button v-if="item.status==='published'" class="admin-action" @click="loadAttribution(item)">查看回流统计</button></div>
+    <div class="challenge-admin-actions"><button v-if="item.status==='draft'" class="admin-primary-button" @click="publishEventInstance(item)">发布活动</button><button v-if="nextEventStatus[item.status]" class="admin-primary-button" @click="transitionEventInstance(item,nextEventStatus[item.status])">推进至 {{eventStatusLabel[nextEventStatus[item.status]]}}</button><button v-if="item.status!=='draft'" class="admin-action" @click="createEventWatermark(item)">生成好友分享链接</button><button v-if="item.status!=='draft'" class="admin-action" @click="loadAttribution(item)">查看回流统计</button></div>
     <label v-if="item.status==='published'" class="watermark-owner">推广人<select v-model="watermarkUserId"><option v-for="u in eventUsers" :key="u.id" :value="u.id">{{u.name}} · {{u.email}}</option></select></label>
-    <p v-if="watermarkLinks[item.id]" class="form-tip">推广链接：{{watermarkLinks[item.id]}}</p>
+    <p v-if="watermarkLinks[item.id]" class="form-tip">推广链接：<a :href="watermarkLinks[item.id]" target="_blank" rel="noopener">{{watermarkLinks[item.id]}}</a></p>
     <div v-for="row in attribution[item.id]||[]" :key="row.code" class="challenge-admin-entry"><strong>{{row.code}}</strong><span>访问 {{row.counts.visit}} · 报名 {{row.counts.signup}} · 投稿 {{row.counts.submit}} · 投票 {{row.counts.vote}} · 分享 {{row.counts.share}}</span></div>
    </section>
    <section v-if="!eventInstances.length" class="admin-surface table-empty">还没有通用活动实例，请先创建模板和活动。</section>
