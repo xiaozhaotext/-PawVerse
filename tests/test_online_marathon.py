@@ -1,4 +1,5 @@
 from conftest import register
+from fastapi.testclient import TestClient
 from datetime import datetime,timezone,timedelta
 from app.core import Session
 from app.models import User,Pet,Notification,Growth,MarathonCheckin,MarathonCompletion
@@ -80,10 +81,11 @@ def test_online_marathon_permissions_and_validation(client):
         assert created.status_code==201,created.text
         marathon_id=created.json()['id']
         app.dependency_overrides.pop(admin,None)
-        anonymous=client.post(f'/api/admin/marathons/{marathon_id}/publish')
-        assert anonymous.status_code==401
-        publish=client.post(f'/api/admin/marathons/{marathon_id}/publish')
-        assert publish.status_code==403
+        anonymous=TestClient(app)
+        assert anonymous.post(f'/api/admin/marathons/{marathon_id}/publish').status_code==401
+        ordinary=TestClient(app)
+        register(ordinary,'marathon-ordinary@example.com')
+        assert ordinary.post(f'/api/admin/marathons/{marathon_id}/publish').status_code==403
         invalid=client.post('/api/admin/marathons',json={'title':'时间错误','target_km':5,
             'signup_starts_at':dates['starts_at'],'starts_at':dates['signup_starts_at'],'ends_at':dates['ends_at']})
         assert invalid.status_code==422
