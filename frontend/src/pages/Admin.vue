@@ -38,6 +38,9 @@ async function createPageant(){
   pageants.value.unshift(row);success.value='线上选美草稿已创建，并已接入 P1 通用事件引擎'
  }catch(e:any){error.value=e.message}
 }
+async function advancePageant(item:any,toStatus:string){
+ try{const updated=await api('/admin/events/'+item.event_id+'/transition',{method:'POST',body:JSON.stringify({to_status:toStatus,note:'线上选美运营阶段推进'})});success.value='选美阶段已推进：'+toStatus;pageants.value=await api('/admin/pageants')}catch(e:any){error.value=e.message}
+}
 async function pageantStatus(item:any,status:string){
  try{await api('/admin/challenges/'+item.id+'/status?status='+status,{method:'POST'});success.value=status==='active'?'选美报名已开放':'选美投票已结束';pageants.value=await api('/admin/pageants')}catch(e:any){error.value=e.message}
 }
@@ -168,7 +171,7 @@ onMounted(load)
    <section v-for="item in pageants" :key="item.id" class="admin-surface challenge-admin-item">
     <div class="challenge-admin-heading"><div><h3>{{item.title}}</h3><p>{{item.description}}</p></div><span :class="['challenge-admin-status',item.status]">{{({draft:'草稿',active:'报名/展示中',closed:'投票结束',results_published:'结果已公布'} as any)[item.status]||item.lifecycle_status}}</span></div>
     <div class="challenge-admin-stats"><span>参赛宠物 <strong>{{item.entry_count}}</strong></span><span>有效投票 <strong>{{item.vote_count}}</strong></span><span>开始 {{new Date(item.starts_at).toLocaleString()}}</span><span>结束 {{new Date(item.ends_at).toLocaleString()}}</span></div>
-    <div class="challenge-admin-actions"><button v-if="item.status==='draft'" class="admin-primary-button" @click="pageantStatus(item,'active')">开放报名</button><button v-if="item.lifecycle_status==='voting'||item.status==='active'" class="admin-action danger-action" @click="pageantStatus(item,'closed')">结束投票</button><button v-if="item.status==='closed'" class="admin-primary-button" @click="publishPageantResults(item)">公布结果并归档荣誉</button></div>
+    <div class="challenge-admin-actions"><button v-if="item.lifecycle_status==='draft'" class="admin-primary-button" @click="pageantStatus(item,'active')">开放报名</button><button v-if="item.lifecycle_status==='signup_open'" class="admin-primary-button" @click="advancePageant(item,'ongoing')">开放作品展示</button><button v-if="item.lifecycle_status==='ongoing'" class="admin-primary-button" @click="advancePageant(item,'voting')">开启公开投票</button><button v-if="item.lifecycle_status==='voting'" class="admin-action danger-action" @click="advancePageant(item,'ended')">结束投票</button><button v-if="item.lifecycle_status==='ended'" class="admin-primary-button" @click="publishPageantResults(item)">公布结果并归档荣誉</button></div>
     <div v-if="item.entries?.length" class="challenge-admin-entries"><div v-for="entry in item.entries" :key="entry.id" class="challenge-admin-entry"><span>{{entry.pet_name}} · {{entry.votes}}票</span><strong>{{entry.award_label||'未设置荣誉'}}</strong><button v-if="item.status==='closed'" class="admin-action" @click="awardEntryId=entry.id;awardLabel=entry.award_label||'人气萌宠'">设置荣誉</button></div></div>
     <div v-if="awardEntryId&&hasAwardTarget(item)" class="challenge-award-editor"><input v-model="awardLabel" maxlength="80" placeholder="荣誉名称，例如：人气萌宠、最佳气质奖"><button class="admin-primary-button" @click="awardPageant(item)">保存荣誉</button></div>
    </section>
