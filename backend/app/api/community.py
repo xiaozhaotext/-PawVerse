@@ -51,7 +51,7 @@ def _challenge_view(db, challenge, user=None):
     mine=db.query(ChallengeEntry).filter_by(challenge_id=challenge.id,user_id=user.id).first() if user else None
     my_vote=db.query(ChallengeVote).filter_by(challenge_id=challenge.id,user_id=user.id).first() if user else None
     event=_event_for_challenge(db,challenge)
-    return {**view(challenge),'lifecycle_status':event.status if event else challenge.status,'entry_count':len(entries),'vote_count':sum(votes.values()),'my_entry_id':mine.id if mine else None,'my_vote_entry_id':my_vote.entry_id if my_vote else None,'entries':[{**_entry_view(db,e,votes),'is_mine':bool(user and e.user_id==user.id)} for e in sorted(entries,key=lambda x:(-votes.get(x.id,0),x.created_at))]}
+    return {**view(challenge),'event_id':event.id if event else None,'lifecycle_status':event.status if event else challenge.status,'entry_count':len(entries),'vote_count':sum(votes.values()),'my_entry_id':mine.id if mine else None,'my_vote_entry_id':my_vote.entry_id if my_vote else None,'entries':[{**_entry_view(db,e,votes),'is_mine':bool(user and e.user_id==user.id)} for e in sorted(entries,key=lambda x:(-votes.get(x.id,0),x.created_at))]}
 
 @router.get('/challenges')
 def challenges(request:Request,db:Session=Depends(db_session)):
