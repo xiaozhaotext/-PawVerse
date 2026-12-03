@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SHOTS=ROOT/'docs'/'screenshots';SHOTS.mkdir(exist_ok=True)
 BASE=os.getenv('PAW_E2E_URL','http://127.0.0.1:8766')
 def main():
-    email='acceptance-'+uuid.uuid4().hex[:8]+'@example.com'
+    email='acceptance-admin@example.com'
     errors=[]
     with sync_playwright() as p:
         browser=p.chromium.launch(headless=True)
@@ -52,7 +52,59 @@ def main():
         page.get_by_label('故事内容').fill('今天一起玩耍，还拍了照片。')
         page.get_by_role('button',name='收藏这一刻').click()
         page.get_by_role('heading',name='第一次来到家园').wait_for()
-        page.set_viewport_size({'width':390,'height':844})
+
+        # Phase 2: admin creates an event, a second account submits, admin votes,
+        # then closes the event and publishes an award.
+        from datetime import datetime, timedelta, timezone
+        now=datetime.now(timezone.utc)
+        challenge_response=page.request.post(BASE+'/api/admin/challenges',data=json.dumps({
+            'title':'CI 春日穿搭挑战','description':'浏览器验收活动','rules':'每人一份作品、每人一票、禁止自投',
+            'starts_at':(now-timedelta(minutes=5)).isoformat(),'ends_at':(now+timedelta(days=1)).isoformat()
+        }),headers={'Content-Type':'application/json'})
+        assert challenge_response.status==201,challenge_response.text()
+        challenge=challenge_response.json()
+        assert page.request.post(BASE+'/api/admin/challenges/'+challenge['id']+'/status?status=active').status==200
+        participant_context=browser.new_context()
+        participant_page=participant_context.new_page()
+        participant_page.goto(BASE+'/register')
+        participant_page.get_by_label('你的称呼').fill('挑战参与者')
+        participant_page.get_by_label('邮箱').fill('participant-'+uuid.uuid4().hex[:8]+'@example.com')
+        participant_page.get_by_label('密码').fill('PawVerseTest123')
+        participant_page.get_by_role('button',name='注册并进入').click()
+        participant_page.wait_for_url('**/dashboard')
+        participant_pet=participant_page.request.post(BASE+'/api/pets',data=json.dumps({'name':'春日团子','species':'cat'}),headers={'Content-Type':'application/json'})
+        assert participant_pet.status==201,participant_pet.text()
+        participant_pet_id=participant_pet.json()['id']
+        fixture=ROOT/'.test-data'/'photo.png'
+        from PIL import Image
+        fixture.parent.mkdir(exist_ok=True);Image.new('RGB',(300,300),'pink').save(fixture)
+        work_response=participant_page.request.post(BASE+'/api/pets/'+participant_pet_id+'/works',multipart={
+            'title':'春日穿搭作品',
+            'file':{'name':'spring.png','mimeType':'image/png','buffer':fixture.read_bytes()}
+        })
+        assert work_response.status==201,work_response.text()
+        work=work_response.json()
+        entry_response=participant_page.request.post(BASE+'/api/challenges/'+challenge['id']+'/entries',data=json.dumps({
+            'pet_id':participant_pet_id,'work_id':work['id'],'caption':'春日的第一套小裙子'
+        }),headers={'Content-Type':'application/json'})
+        assert entry_response.status==201,entry_response.text()
+        page.goto(BASE+'/challenges/'+challenge['id'])
+        page.locator('.entry-vote').first.click()
+        page.get_by_role('status').filter(has_text='投票成功').wait_for()
+        vote_detail=page.request.get(BASE+'/api/challenges/'+challenge['id']).json()
+        assert vote_detail['vote_count']==1
+        entry_id=entry_response.json()['id']
+        assert page.request.post(BASE+'/api/admin/challenges/'+challenge['id']+'/status?status=closed').status==200
+        award_response=page.request.post(BASE+'/api/admin/challenges/'+challenge['id']+'/awards',data=json.dumps({
+            'entry_id':entry_id,'award_label':'人气作品'
+        }),headers={'Content-Type':'application/json'})
+        assert award_response.status==200,award_response.text()
+        result_response=page.request.post(BASE+'/api/admin/challenges/'+challenge['id']+'/publish-results')
+        assert result_response.status==200,result_response.text()
+        assert result_response.json()['status']=='results_published'
+        page.screenshot(path=str(SHOTS/'05-community-challenge.png'),full_page=True)
+        participant_context.close()
+\n        page.set_viewport_size({'width':390,'height':844})
         page.screenshot(path=str(SHOTS/'04-memories-mobile.png'),full_page=True)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'Mobile horizontal overflow'
         page.locator('nav a[href="/profile"]').click()
