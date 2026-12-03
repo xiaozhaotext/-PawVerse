@@ -116,6 +116,7 @@ def test_challenge_migrates_to_event_and_public_assist_is_exposure_only(client):
             work=Work(pet_id=pet.id,title='参赛作品');db.add(work);db.flush()
             db.add(WorkMedia(work_id=work.id,path='fixture.png'));db.commit()
             pet_id,work_id=pet.id,work.id
+            event=db.query(Event).filter_by(legacy_challenge_id=cid).one()
             event.signup_starts_at=datetime.now(timezone.utc)-timedelta(days=1)
             event.signup_ends_at=datetime.now(timezone.utc)+timedelta(days=1)
             event.voting_starts_at=datetime.now(timezone.utc)-timedelta(hours=1)
