@@ -87,7 +87,7 @@ def create_memorial(pet_id:str,user=Depends(current_user),db:Session=Depends(db_
         pet_birthday=pet.birthday or '',visibility='private',share_token=secrets.token_urlsafe(32),timeline_json='[]')
     db.add(page);db.flush();_snapshot(db,pet,page);audit(db,user,'memorial_page.create:'+page.id)
     db.commit();db.refresh(page)
-    return _page_view(db,page)
+    return _page_view(db,page,include_private=True)
 
 @router.get('/pets/{pet_id}/memorial')
 def get_own_memorial(pet_id:str,user=Depends(current_user),db:Session=Depends(db_session)):
