@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException, Request
 from .deps import *
 from .admin import admin
 from ..security import digest, is_user_suspended
-from ..models import Event, ChallengeAssist, EventAward, WorkEventTag
+from ..models import Event, EventTemplate, EventStage, ChallengeAssist, EventAward, WorkEventTag
 
 def _now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
@@ -131,7 +131,20 @@ def admin_challenges(user=Depends(admin),db:Session=Depends(db_session)):
 @router.post('/admin/challenges',status_code=201)
 def create_challenge(data:ChallengeInput,user=Depends(admin),db:Session=Depends(db_session)):
     row=Challenge(**data.model_dump(),created_by=user.id,status='draft')
-    db.add(row);db.flush();audit(db,user,'challenge.create:'+row.id);db.commit();db.refresh(row)
+    db.add(row);db.flush()
+    template=db.query(EventTemplate).filter_by(category='community',is_active=True).order_by(EventTemplate.created_at).first()
+    if template:
+        start=_parse(row.starts_at);end=_parse(row.ends_at)
+        event=Event(template_id=template.id,legacy_challenge_id=row.id,title=row.title,description=row.description,status='draft',
+                    starts_at=start,ends_at=end,created_by=user.id,signup_starts_at=start,signup_ends_at=start+(end-start)*0.45,
+                    voting_starts_at=start+(end-start)*0.55,voting_ends_at=end)
+        db.add(event);db.flush()
+        import json
+        for stage in json.loads(template.stages_json):
+            db.add(EventStage(event_id=event.id,stage_key=stage['key'],label=stage['label'],
+                starts_at=start+(end-start)*stage['start_day']/template.duration_days,
+                ends_at=start+(end-start)*stage['end_day']/template.duration_days,status='pending'))
+    audit(db,user,'challenge.create:'+row.id);db.commit();db.refresh(row)
     return _challenge_view(db,row)
 
 @router.post('/admin/challenges/{challenge_id}/status')
@@ -140,8 +153,20 @@ def set_challenge_status(challenge_id:str,status:str,user=Depends(admin),db:Sess
     row=db.get(Challenge,challenge_id)
     if not row:raise HTTPException(404,'活动不存在')
     if row.status=='results_published':raise HTTPException(409,'结果已发布，不能再修改活动状态')
-    if status=='active' and row.status not in ('draft','active'):raise HTTPException(409,'已结束活动不能重新开启')
-    row.status=status;audit(db,user,'challenge.status:'+challenge_id+':'+status);db.commit()
+    event=_event_for_challenge(db,row)
+    if event:
+        if status=='active':
+            if event.status!='draft':raise HTTPException(409,'活动已进入后续阶段，不能回退到报名中')
+            from .events import _transition
+            _transition(db,event,user,'signup_open','兼容旧版活动管理入口')
+        else:
+            if event.status!='voting':raise HTTPException(409,'必须先按顺序推进到投票中，才能结束活动')
+            from .events import _transition
+            _transition(db,event,user,'ended','兼容旧版活动管理入口')
+    else:
+        if status=='active' and row.status not in ('draft','active'):raise HTTPException(409,'已结束活动不能重新开启')
+        row.status='active' if status=='active' else 'closed'
+    audit(db,user,'challenge.status:'+challenge_id+':'+status);db.commit()
     return _challenge_view(db,row)
 
 @router.post('/admin/challenges/{challenge_id}/awards')
