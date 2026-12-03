@@ -16,6 +16,8 @@ def current_user(request:Request, db:Session=Depends(db_session)):
     session=db.query(UserSession).filter_by(token_hash=digest(token)).first()
     if not session or session.expires_at<now(): raise HTTPException(401,'请先登录')
     user=db.get(User,session.user_id)
+    if not user or not user.is_active:
+        raise HTTPException(403,'账号已被停用或不存在')
     try:
         cfg=json.loads((STORAGE/'admin-console.json').read_text('utf-8'))
         if user and user.email.lower() in {x.lower() for x in cfg.get('suspended_users',[])}:
