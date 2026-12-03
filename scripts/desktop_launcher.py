@@ -5,6 +5,7 @@ import time
 import threading
 import traceback
 import webbrowser
+import secrets
 from pathlib import Path
 
 def app_root():
@@ -32,6 +33,8 @@ def main():
     from alembic.config import Config
     from alembic import command
     from app.main import app
+    from app.core import Session
+    from app.models import User
     import socket
     import uvicorn
 
@@ -52,6 +55,21 @@ def main():
     log("Applying database migrations")
     command.upgrade(config, "head")
     log("Database migrations complete")
+    setup_file = DATA_ROOT / "admin-setup.txt"
+    with Session() as db:
+        has_super_admin = db.query(User).filter(User.role == "super_admin").first() is not None
+    if has_super_admin:
+        try:
+            setup_file.unlink()
+        except FileNotFoundError:
+            pass
+    elif not any(x.strip() for x in os.getenv("PAW_ADMIN_EMAILS", "").split(",")) and not setup_file.exists():
+        setup_file.write_text(secrets.token_urlsafe(36), encoding="utf-8")
+        try:
+            setup_file.chmod(0o600)
+        except OSError:
+            pass
+        log("First administrator setup credential generated in the private app data folder")
 
     def open_browser():
         import urllib.request

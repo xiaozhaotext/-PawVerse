@@ -17,7 +17,19 @@ def main():
         page.get_by_label('邮箱').fill(email)
         page.get_by_label('密码').fill('PawVerseTest123')
         page.get_by_role('button',name='注册并进入').click()
-        page.wait_for_url('**/dashboard');page.get_by_role('link',name='创建第一只宠物').click()
+        page.wait_for_url('**/dashboard')
+        # P0: claim the single first administrator with the one-time local credential.
+        setup_file=Path(os.environ['PAW_STORAGE']).parent/'admin-setup.txt'
+        assert setup_file.exists(), 'first-admin setup credential was not generated'
+        page.get_by_role('link',name='初始化管理后台').click()
+        page.get_by_label('管理员初始化码').fill(setup_file.read_text('utf-8').strip())
+        page.get_by_role('button',name='设为平台管理员').click()
+        page.get_by_role('heading',name='数据总览').wait_for(timeout=15000)
+        assert not setup_file.exists(), 'one-time admin credential was not removed after claim'
+        page.screenshot(path=str(SHOTS/'00-admin-bootstrap.png'),full_page=True)
+        assert page.request.get(BASE+'/api/admin/me').status==200
+        page.goto(BASE+'/dashboard')
+        page.get_by_role('link',name='添加宠物').click()
         page.get_by_label('它叫什么名字？').fill('豆包')
         page.get_by_label('它的小性格').fill('喜欢晒太阳，也喜欢和你玩')
         page.get_by_role('button',name='创建专属数字身份').click()
@@ -72,6 +84,10 @@ def main():
         participant_page.get_by_label('密码').fill('PawVerseTest123')
         participant_page.get_by_role('button',name='注册并进入').click()
         participant_page.wait_for_url('**/dashboard')
+        assert participant_page.get_by_role('link',name='初始化管理后台').count()==0, 'ordinary user must not see a bootstrap entry after admin initialization'
+        participant_page.goto(BASE+'/admin')
+        participant_page.get_by_role('heading',name='管理员初始化已关闭').wait_for()
+        assert participant_page.get_by_label('管理员初始化码').count()==0, 'closed bootstrap screen must not expose a claim form'
         participant_pet=participant_page.request.post(BASE+'/api/pets',data=json.dumps({'name':'春日团子','species':'cat'}),headers={'Content-Type':'application/json'})
         assert participant_pet.status==201,participant_pet.text()
         participant_pet_id=participant_pet.json()['id']

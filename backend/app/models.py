@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Text, ForeignKey, DateTime, Integer, UniqueConstraint
+from sqlalchemy import Column, String, Text, ForeignKey, DateTime, Integer, Boolean, UniqueConstraint, Index, text
 from .core import Base
 
 def uid(): return str(uuid.uuid4())
@@ -13,6 +13,9 @@ class User(Row, Base):
     email=Column(String(254), unique=True, nullable=False)
     name=Column(String(80), nullable=False)
     password_hash=Column(String(256), nullable=False)
+    role=Column(String(24), nullable=False, default='user', server_default='user')
+    is_active=Column(Boolean, nullable=False, default=True, server_default='1')
+    __table_args__=(Index('uq_users_single_super_admin','role',unique=True,sqlite_where=text("role = 'super_admin'"),postgresql_where=text("role = 'super_admin'")),)
 class UserSession(Row, Base):
     __tablename__='user_sessions'
     user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
@@ -112,3 +115,11 @@ class ChallengeVote(Row, Base):
     entry_id=Column(ForeignKey('challenge_entries.id', ondelete='CASCADE'), nullable=False, index=True)
     user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
     __table_args__=(UniqueConstraint('challenge_id','user_id'),)
+
+
+class PasswordResetToken(Row, Base):
+    __tablename__='password_reset_tokens'
+    user_id=Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    token_hash=Column(String(64), unique=True, nullable=False)
+    expires_at=Column(DateTime, nullable=False)
+    used_at=Column(DateTime, nullable=True)
