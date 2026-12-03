@@ -5,6 +5,7 @@ import time
 import threading
 import traceback
 import webbrowser
+import secrets
 from pathlib import Path
 
 def app_root():
@@ -17,6 +18,9 @@ os.chdir(ROOT)
 DATA_ROOT = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "PawVerse"
 os.environ.setdefault("PAW_STORAGE", str(DATA_ROOT / "storage"))
 Path(os.environ["PAW_STORAGE"]).mkdir(parents=True, exist_ok=True)
+ADMIN_SETUP_FILE = DATA_ROOT / "admin-setup.txt"
+if not ADMIN_SETUP_FILE.exists():
+    ADMIN_SETUP_FILE.write_text(secrets.token_urlsafe(32), encoding="utf-8")
 LOG_FILE = Path(os.environ["PAW_STORAGE"]) / "startup.log"
 
 def log(message):
