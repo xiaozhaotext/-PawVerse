@@ -98,6 +98,9 @@ def test_pageant_full_online_lifecycle_and_pet_honor_archive(client):
             'entry_id':entry_id,'award_label':'春日人气萌宠'
         })
         assert award_before.status_code==200,award_before.text
+        not_public=voter_pageant_view=client.get(f'/api/pageants/{pageant_id}')
+        assert not_public.status_code==200
+        assert not_public.json()['entries'][0]['award_label']==''
         with Session() as db:
             assert db.query(EventAward).filter_by(challenge_entry_id=entry_id).count()==0
             assert db.query(Growth).filter_by(pet_id=pet_id,title='获得活动荣誉').count()==0
@@ -127,6 +130,8 @@ def test_pageant_full_online_lifecycle_and_pet_honor_archive(client):
     assert honors.status_code==200,honors.text
     assert len(honors.json())==1
     assert honors.json()[0]['label']=='春日人气萌宠'
+    published_public=client.get(f'/api/pageants/{pageant_id}')
+    assert published_public.json()['entries'][0]['award_label']=='春日人气萌宠'
     with Session() as db:
         assert db.query(EventAward).filter_by(challenge_entry_id=entry_id).count()==1
         assert db.query(Growth).filter_by(pet_id=pet_id,title='获得活动荣誉').count()==1
