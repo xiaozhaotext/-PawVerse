@@ -30,3 +30,34 @@ class ActionInput(BaseModel):
     action:Literal['pet','play','feed','rest']
 class AppearanceInput(BaseModel):
     description:str=Field(min_length=1,max_length=2000)
+
+from datetime import datetime
+from pydantic import model_validator
+class ChallengeInput(BaseModel):
+    title: str = Field(min_length=2,max_length=100)
+    description: str = Field(default='',max_length=2000)
+    rules: str = Field(default='',max_length=5000)
+    starts_at: str = Field(min_length=10,max_length=40)
+    ends_at: str = Field(min_length=10,max_length=40)
+    @model_validator(mode='after')
+    def validate_window(self):
+        try:
+            start=datetime.fromisoformat(self.starts_at.replace('Z','+00:00'))
+            end=datetime.fromisoformat(self.ends_at.replace('Z','+00:00'))
+        except ValueError:
+            raise ValueError('活动时间必须使用 ISO 8601 格式')
+        if end <= start:
+            raise ValueError('活动结束时间必须晚于开始时间')
+        return self
+
+class ChallengeEntryInput(BaseModel):
+    pet_id: str = Field(min_length=1,max_length=36)
+    work_id: str = Field(min_length=1,max_length=36)
+    caption: str = Field(default='',max_length=500)
+
+class ChallengeVoteInput(BaseModel):
+    entry_id: str = Field(min_length=1,max_length=36)
+
+class ChallengeAwardInput(BaseModel):
+    entry_id: str = Field(min_length=1,max_length=36)
+    award_label: str = Field(min_length=1,max_length=80)
