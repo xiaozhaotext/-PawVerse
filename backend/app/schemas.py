@@ -31,7 +31,7 @@ class ActionInput(BaseModel):
 class AppearanceInput(BaseModel):
     description:str=Field(min_length=1,max_length=2000)
 
-from datetime import datetime
+from datetime import datetime, timezone
 from pydantic import model_validator
 class ChallengeInput(BaseModel):
     title: str = Field(min_length=2,max_length=100)
@@ -46,6 +46,8 @@ class ChallengeInput(BaseModel):
             end=datetime.fromisoformat(self.ends_at.replace('Z','+00:00'))
         except ValueError:
             raise ValueError('活动时间必须使用 ISO 8601 格式')
+        if start.tzinfo is None: start=start.replace(tzinfo=timezone.utc)
+        if end.tzinfo is None: end=end.replace(tzinfo=timezone.utc)
         if end <= start:
             raise ValueError('活动结束时间必须晚于开始时间')
         return self
