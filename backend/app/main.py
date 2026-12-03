@@ -6,6 +6,9 @@ from fastapi.staticfiles import StaticFiles
 from .api import router, public_router
 from .core import ROOT
 from .services import worker
+from .runtime_config import load_runtime_config
+
+runtime = load_runtime_config()
 
 @asynccontextmanager
 async def lifespan(app):
@@ -18,10 +21,14 @@ app=FastAPI(title='PawVerse API',version='0.1.0',lifespan=lifespan)
 async def origin_guard(request:Request,call_next):
     if request.method not in ('GET','HEAD','OPTIONS'):
         origin=request.headers.get('origin')
-        if origin and origin not in ('http://127.0.0.1:8766','http://localhost:8766','http://127.0.0.1:5173','http://localhost:5173'):
+        if origin and origin.rstrip('/') not in runtime.allowed_origins:
             return JSONResponse({'detail':'不允许的请求来源'},status_code=403)
     response=await call_next(request)
     response.headers['X-Content-Type-Options']='nosniff'
+    response.headers['Referrer-Policy']='strict-origin-when-cross-origin'
+    response.headers['X-Frame-Options']='DENY'
+    if runtime.production:
+        response.headers['Strict-Transport-Security']='max-age=31536000; includeSubDomains'
     return response
 app.include_router(router)
 app.include_router(public_router)
