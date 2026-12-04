@@ -58,6 +58,8 @@ jobs:
   build-windows-exe:
     needs: test
     runs-on: windows-latest
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/pawverse-browser-cache
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
