@@ -14,7 +14,7 @@ with sync_playwright() as playwright:
     page.wait_for_url('**/dashboard')
     assert page.request.get(base + '/api/admin/me').status == 200
     page.goto(base + '/admin')
-    page.get_by_role('heading', name='运营概览').wait_for()
+    page.get_by_role('heading', name='数据总览').wait_for()
     assert not (Path(os.environ['LOCALAPPDATA']) / 'PawVerse' / 'admin-setup.txt').exists()
     output = Path(__file__).resolve().parents[1] / 'docs/screenshots/exe-local-admin.png'
     output.parent.mkdir(parents=True, exist_ok=True)
