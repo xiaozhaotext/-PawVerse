@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .deps import *
 from .admin import admin
-from ..models import CommerceProduct, CommerceOrder, CommerceOrderItem, CommercePayment, MembershipEntitlement, CpsClick, Event
+from ..models import CommerceProduct, CommerceOrder, CommerceOrderItem, CommercePayment, MembershipEntitlement, CpsClick, Event, CommerceCartItem
 
 router=APIRouter(prefix='/commerce',tags=['commerce'])
 admin_router=APIRouter(prefix='/admin/commerce',tags=['admin-commerce'])
@@ -51,6 +51,7 @@ class OrderLineInput(BaseModel):
     quantity:int=Field(ge=1,le=20)
 
 class OrderInput(BaseModel):
+    from_cart:bool=False
     pet_id:str=Field(min_length=1,max_length=36)
     idempotency_key:str=Field(min_length=8,max_length=80)
     items:list[OrderLineInput]=Field(min_length=1,max_length=20)
@@ -120,6 +121,11 @@ def create_order(body:OrderInput,user=Depends(current_user),db:Session=Depends(d
     try:
         order=CommerceOrder(order_no='PV'+datetime.now(timezone.utc).strftime('%y%m%d%H%M%S')+secrets.token_hex(5).upper(),user_id=user.id,pet_id=pet.id,status='pending_payment',total_cents=total,currency='CNY',idempotency_key=body.idempotency_key,expires_at=utcnow()+timedelta(minutes=30))
         db.add(order);db.flush()
+        if body.from_cart:
+            for product_id, quantity in quantities.items():
+                removed = db.query(CommerceCartItem).filter_by(user_id=user.id, product_id=product_id, quantity=quantity).delete(synchronize_session=False)
+                if removed != 1:
+                    raise HTTPException(409, '购物车数量已变化，请刷新后结算')
         for product,quantity in products:
             reserve(db,product,quantity)
             db.add(CommerceOrderItem(order_id=order.id,product_id=product.id,pet_id=pet.id,product_type=product.product_type,sku_snapshot=product.sku,title_snapshot=product.title,unit_price_cents=product.price_cents,quantity=quantity,line_total_cents=product.price_cents*quantity,event_id=product.event_id,membership_days=product.membership_days))

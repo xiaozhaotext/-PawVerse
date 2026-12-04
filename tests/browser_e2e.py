@@ -91,6 +91,34 @@ def main():
         participant_pet=participant_page.request.post(BASE+'/api/pets',data=json.dumps({'name':'春日团子','species':'cat'}),headers={'Content-Type':'application/json'})
         assert participant_pet.status==201,participant_pet.text()
         participant_pet_id=participant_pet.json()['id']
+        # Real persistent cart: operator creates a fixture, buyer reloads and
+        # checks out; unpaid orders must not grant purchase entitlements.
+        product_response=page.request.post(BASE+'/api/admin/commerce/products',data=json.dumps({
+            'sku':'E2E-CART-'+uuid.uuid4().hex[:8], 'title':'购物车验收商品',
+            'product_type':'virtual_item','price_cents':1990,'stock_on_hand':3
+        }),headers={'Content-Type':'application/json'})
+        assert product_response.status==201,product_response.text()
+        product_id=product_response.json()['id']
+        assert page.request.post(BASE+f'/api/admin/commerce/products/{product_id}/publish').status==200
+        participant_page.goto(BASE+'/shop')
+        participant_page.get_by_role('button',name='加入购物车',exact=True).click()
+        participant_page.locator('.shop-line').wait_for()
+        participant_page.reload()
+        participant_page.locator('.shop-line').wait_for()
+        persisted=participant_page.request.get(BASE+'/api/commerce/cart').json()
+        assert len(persisted)==1 and persisted[0]['quantity']==1
+        assert page.request.get(BASE+'/api/commerce/cart').json()==[], 'cart leaked to admin account'
+        with participant_page.expect_response(lambda r:'/api/commerce/cart/' in r.url and r.request.method=='PUT'):
+            participant_page.locator('.shop-line').get_by_role('button',name='＋',exact=True).click()
+        participant_page.get_by_role('button',name='提交订单',exact=True).click()
+        participant_page.get_by_role('status').filter(has_text='支付').wait_for()
+        placed=participant_page.request.get(BASE+'/api/commerce/orders').json()
+        assert len(placed)==1 and placed[0]['total_cents']==3980
+        assert placed[0]['status']=='pending_payment' and placed[0]['pet_id']==participant_pet_id
+        assert participant_page.request.get(BASE+'/api/commerce/cart').json()==[]
+        assert participant_page.request.get(BASE+'/api/commerce/memberships').json()==[]
+        assert page.request.get(BASE+'/api/commerce/orders/'+placed[0]['id']).status==404
+        participant_page.screenshot(path=str(SHOTS/'08-persistent-cart-checkout.png'),full_page=True)
         fixture=ROOT/'.test-data'/'photo.png'
         from PIL import Image
         fixture.parent.mkdir(exist_ok=True);Image.new('RGB',(300,300),'pink').save(fixture)

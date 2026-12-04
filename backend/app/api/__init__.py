@@ -19,6 +19,8 @@ router.include_router(marathon_router)
 from .commerce import router as commerce_router, admin_router as commerce_admin_router
 router.include_router(commerce_router)
 router.include_router(commerce_admin_router)
+from .cart import router as cart_router
+router.include_router(cart_router)
 
 from .memorial_leads import router as memorial_lead_router, admin_router as memorial_lead_admin_router
 router.include_router(memorial_lead_router)
