@@ -86,6 +86,7 @@ jobs:
           python -m PyInstaller --noconfirm --clean --onedir --name PawVerse --console --paths backend --collect-submodules app --collect-all sqlalchemy --collect-all alembic --collect-all uvicorn --collect-all fastapi --collect-all pydantic --collect-all starlette --collect-all multipart --collect-all PIL --add-data "backend;backend" --add-data "frontend/dist;frontend/dist" --add-data "assets;assets" scripts/desktop_launcher.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path "dist/PawVerse/PawVerse.exe")) { throw "PawVerse.exe was not produced" }
+          Copy-Item -LiteralPath 'packaging/Start-Admin.cmd' -Destination 'dist/PawVerse/Start-Admin.cmd'
           Compress-Archive -Path "dist/PawVerse/*" -DestinationPath "dist/PawVerse-Windows-x64.zip" -Force
       - name: Smoke test packaged EXE
         shell: pwsh

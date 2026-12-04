@@ -3,7 +3,7 @@
 按本项目要求，本地初始账号和密码均为 `admin`。
 
 - 源码版：双击 `start-admin.bat`。程序完成迁移后初始化管理员并启动。
-- Windows EXE：首次使用 `PawVerse.exe --local-admin` 启动，之后正常启动即可。
+- Windows EXE：先关闭已运行的 PawVerse，双击包内 `Start-Admin.cmd` 初始化并启动；也支持 `PawVerse.exe --local-admin`。之后正常启动即可。
 - 登录后进入 `/admin` 管理后台。已有管理员时不会重设账号或密码。
 - 若普通账号已经占用 `admin`，初始化会明确报错，不会自动提升该账号权限。
 - 默认启动仍保留原有一次性管理员初始化流程。生产模式和配置了管理员邮箱白名单时禁用此本地初始化入口。
