@@ -55,6 +55,11 @@ def main():
     log("Applying database migrations")
     command.upgrade(config, "head")
     log("Database migrations complete")
+    if '--local-admin' in sys.argv:
+        from app.local_admin import initialize_local_admin
+        with Session() as db:
+            created = initialize_local_admin(db)
+        log('Local administrator initialized' if created else 'Existing administrator preserved')
     setup_file = DATA_ROOT / "admin-setup.txt"
     with Session() as db:
         has_super_admin = db.query(User).filter(User.role == "super_admin").first() is not None

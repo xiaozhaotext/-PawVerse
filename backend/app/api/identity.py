@@ -10,6 +10,8 @@ def health():return {'app':'pawverse','status':'ok','version':'0.1.0','vision':'
 
 @router.post('/auth/register',status_code=201)
 def register(data:Auth,response:Response,db:Session=Depends(db_session)):
+    if data.email == 'admin':
+        raise HTTPException(422, 'admin 为本地管理员保留账号，请使用邮箱注册')
     user=User(email=data.email,name=data.name,password_hash=hash_password(data.password))
     db.add(user)
     try:db.commit()

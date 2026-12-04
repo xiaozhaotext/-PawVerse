@@ -133,6 +133,25 @@ jobs:
             if (-not $ready2) { throw "Packaged EXE second launch health check failed" }
             if (Test-Path "$env:LOCALAPPDATA/PawVerse/admin-setup.txt") { throw "Admin bootstrap reopened after initialization" }
           } finally { Stop-Process -Id $proc2.Id -Force -ErrorAction SilentlyContinue }
+      - name: Smoke test explicit local administrator
+        shell: pwsh
+        run: |
+          $env:LOCALAPPDATA = "$env:RUNNER_TEMP/pawverse-local-admin-smoke"
+          New-Item -ItemType Directory -Force "$env:LOCALAPPDATA" | Out-Null
+          $proc = Start-Process -FilePath "$PWD/dist/PawVerse/PawVerse.exe" -ArgumentList '--local-admin' -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 60; $i++) {
+              if ($proc.HasExited) { throw 'Local admin EXE exited early' }
+              try {
+                Invoke-RestMethod 'http://127.0.0.1:8766/api/health' -TimeoutSec 2 | Out-Null
+                $ready = $true; break
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw 'Local admin EXE did not start' }
+            python tests/exe_local_admin_smoke.py
+            if ($LASTEXITCODE -ne 0) { throw 'Local admin browser login failed' }
+          } finally { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -140,5 +159,6 @@ jobs:
           path: |
             dist/PawVerse-Windows-x64.zip
             docs/screenshots/exe-admin-bootstrap.png
+            docs/screenshots/exe-local-admin.png
           if-no-files-found: error
           retention-days: 30
