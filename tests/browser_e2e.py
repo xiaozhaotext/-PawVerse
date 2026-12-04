@@ -127,6 +127,21 @@ def main():
         assert participant_page.request.get(BASE+'/api/commerce/cart').json()==[]
         assert participant_page.request.get(BASE+'/api/commerce/memberships').json()==[]
         assert page.request.get(BASE+'/api/commerce/orders/'+placed[0]['id']).status==404
+        page.get_by_role('button',name='刷新数据',exact=True).click()
+        page.get_by_role('heading',name=placed[0]['order_no'],exact=True).wait_for()
+        item=page.locator('.commerce-row').filter(has_text=cart_sku).first
+        item.get_by_role('button',name='编辑',exact=True).click()
+        page.get_by_label('售价（元）',exact=True).fill('24.90')
+        page.get_by_label('库存总量',exact=True).fill('4')
+        page.get_by_role('button',name='保存修改',exact=True).click()
+        page.get_by_role('status').filter(has_text='商品已更新').wait_for()
+        item.get_by_role('button',name='下架',exact=True).click()
+        page.get_by_role('status').filter(has_text='商品已下架').wait_for()
+        assert participant_page.request.get(BASE+f'/api/commerce/products/{product_id}').status==404
+        item.get_by_role('button',name='归档',exact=True).click()
+        page.get_by_role('status').filter(has_text='商品已归档').wait_for()
+        unchanged=participant_page.request.get(BASE+'/api/commerce/orders/'+placed[0]['id']).json()
+        assert unchanged['items'][0]['unit_price_cents']==1990 and unchanged['total_cents']==3980
         participant_page.screenshot(path=str(SHOTS/'08-persistent-cart-checkout.png'),full_page=True)
         fixture=ROOT/'.test-data'/'photo.png'
         from PIL import Image
