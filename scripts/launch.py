@@ -27,10 +27,9 @@ def main():
         args=[sys.executable,'-m','pip','--python',str(PY),'install']
         if wheel.exists():args+=['--no-index','--find-links',str(wheel)]
         run(args+['-r',str(req)])
-    if not (ROOT/'frontend'/'dist'/'index.html').exists():
-        npm=shutil.which('npm.cmd' if os.name=='nt' else 'npm')
-        if not npm:raise RuntimeError('Node.js 22.12+ required for first frontend build')
-        run([npm,'ci'],ROOT/'frontend');run([npm,'run','build'],ROOT/'frontend')
+    from frontend_build import ensure_frontend
+    npm=shutil.which('npm.cmd' if os.name=='nt' else 'npm')
+    ensure_frontend(ROOT/'frontend',npm,run)
     run([PY,'-m','alembic','-c','backend/alembic.ini','upgrade','head'])
     def open_when_ready():
         import time,urllib.request
