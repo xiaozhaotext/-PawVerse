@@ -59,7 +59,7 @@ jobs:
     needs: test
     runs-on: windows-latest
     env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/pawverse-browser-cache
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
