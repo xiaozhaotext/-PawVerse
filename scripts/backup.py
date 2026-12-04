@@ -1,5 +1,6 @@
 """Create and verify consistent, integrity-checked SQLite + media backups."""
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -24,9 +25,11 @@ def sha256_file(path: Path) -> str:
 def sqlite_snapshot(source: Path, target: Path) -> str:
     if not source.is_file():
         raise FileNotFoundError(f"Database does not exist: {source}")
-    with sqlite3.connect(f"file:{source.resolve().as_posix()}?mode=ro", uri=True) as src:
-        with sqlite3.connect(target) as dst:
+    with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as src:
+        with closing(sqlite3.connect(target)) as dst:
             src.backup(dst)
+            # Make the snapshot standalone even when the live database uses WAL.
+            dst.execute("PRAGMA journal_mode=DELETE")
             result = dst.execute("PRAGMA integrity_check").fetchone()[0]
             if result != "ok":
                 raise RuntimeError(f"SQLite integrity_check failed: {result}")
@@ -59,7 +62,7 @@ def create_backup(storage_dir: Path, output_dir: Path, database_path: Path | Non
                 "sha256": sha256_file(snapshot),
             })
             for source in sorted(storage_dir.rglob("*")):
-                if not source.is_file() or source.resolve() == database:
+                if not source.is_file() or source.resolve() in {database, Path(str(database) + "-wal"), Path(str(database) + "-shm"), Path(str(database) + "-journal")}:
                     continue
                 if source.name in EXCLUDED_NAMES or source.name.endswith(".tmp"):
                     continue
@@ -114,7 +117,7 @@ def verify_backup(archive_path: Path) -> dict:
         with tempfile.TemporaryDirectory(prefix="pawverse-verify-") as temp:
             db_path = Path(temp) / "pawverse.db"
             db_path.write_bytes(archive.read("storage/pawverse.db"))
-            with sqlite3.connect(db_path) as db:
+            with closing(sqlite3.connect(db_path)) as db:
                 result = db.execute("PRAGMA integrity_check").fetchone()[0]
                 if result != "ok":
                     raise RuntimeError(f"Backup database integrity_check failed: {result}")
