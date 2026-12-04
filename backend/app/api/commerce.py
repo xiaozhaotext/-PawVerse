@@ -2,6 +2,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 from urllib.parse import urlparse
 import secrets
+from collections import Counter
+from ..commerce_stock import reserve, cancel_once, expire_due_orders, utcnow
 from pydantic import BaseModel, Field, model_validator
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import RedirectResponse
@@ -92,52 +94,61 @@ def cps_click(product_id:str,pet_id:str=Form(...),user=Depends(current_user),db:
 
 @router.post('/orders',status_code=201)
 def create_order(body:OrderInput,user=Depends(current_user),db:Session=Depends(db_session)):
+    expire_due_orders()
     pet=pet_owned(db,body.pet_id,user)
+    quantities=Counter()
+    for line in body.items: quantities[line.product_id]+=line.quantity
+    if any(q>20 for q in quantities.values()):raise HTTPException(422,'同一商品合计数量不能超过 20')
+    def replay(existing):
+        previous={x.product_id:x.quantity for x in db.query(CommerceOrderItem).filter_by(order_id=existing.id)}
+        if existing.pet_id!=pet.id or previous!=dict(quantities):
+            raise HTTPException(409,'幂等键已用于不同订单，请重新提交')
+        return _order_view(db,existing)
     existing=db.query(CommerceOrder).filter_by(user_id=user.id,idempotency_key=body.idempotency_key).first()
-    if existing:return _order_view(db,existing)
-    products=[]
-    total=0
-    for line in body.items:
-        product=db.get(CommerceProduct,line.product_id)
+    if existing:return replay(existing)
+    products=[];total=0
+    for pid,quantity in sorted(quantities.items()):
+        product=db.get(CommerceProduct,pid)
         if not product or product.status!='active':raise HTTPException(404,'商品不存在或已下架')
         if product.product_type=='physical_cps':raise HTTPException(409,'CPS 商品需跳转合作商家购买，不在平台内重复收款')
         if product.price_cents<=0:raise HTTPException(409,'商品价格未配置，暂不可下单')
-        if product.stock_on_hand is not None and product.stock_on_hand-product.stock_reserved<line.quantity:
-            raise HTTPException(409,'商品库存不足')
         if product.product_type=='event_fee':
             event=db.get(Event,product.event_id) if product.event_id else None
             if not event or event.status not in ('signup_open','active'):raise HTTPException(409,'关联赛事当前未开放付费报名')
-        products.append((product,line.quantity))
-        total+=product.price_cents*line.quantity
-    if total<=0:raise HTTPException(422,'订单金额必须大于零')
-    order=CommerceOrder(order_no='PV'+datetime.now(timezone.utc).strftime('%y%m%d%H%M%S')+secrets.token_hex(3).upper(),user_id=user.id,pet_id=pet.id,status='pending_payment',total_cents=total,currency='CNY',idempotency_key=body.idempotency_key,expires_at=datetime.now(timezone.utc).replace(tzinfo=None)+timedelta(minutes=30))
-    db.add(order);db.flush()
-    for product,quantity in products:
-        if product.stock_on_hand is not None:product.stock_reserved+=quantity
-        db.add(CommerceOrderItem(order_id=order.id,product_id=product.id,pet_id=pet.id,product_type=product.product_type,sku_snapshot=product.sku,title_snapshot=product.title,unit_price_cents=product.price_cents,quantity=quantity,line_total_cents=product.price_cents*quantity,event_id=product.event_id,membership_days=product.membership_days))
-    audit(db,user,'commerce.order.create:'+order.id)
-    try:db.commit()
+        products.append((product,quantity));total+=product.price_cents*quantity
+    if total<=0 or total>100000000:raise HTTPException(422,'订单金额超出可支付范围')
+    try:
+        order=CommerceOrder(order_no='PV'+datetime.now(timezone.utc).strftime('%y%m%d%H%M%S')+secrets.token_hex(5).upper(),user_id=user.id,pet_id=pet.id,status='pending_payment',total_cents=total,currency='CNY',idempotency_key=body.idempotency_key,expires_at=utcnow()+timedelta(minutes=30))
+        db.add(order);db.flush()
+        for product,quantity in products:
+            reserve(db,product,quantity)
+            db.add(CommerceOrderItem(order_id=order.id,product_id=product.id,pet_id=pet.id,product_type=product.product_type,sku_snapshot=product.sku,title_snapshot=product.title,unit_price_cents=product.price_cents,quantity=quantity,line_total_cents=product.price_cents*quantity,event_id=product.event_id,membership_days=product.membership_days))
+        audit(db,user,'commerce.order.create:'+order.id);db.commit()
     except IntegrityError:
         db.rollback()
         existing=db.query(CommerceOrder).filter_by(user_id=user.id,idempotency_key=body.idempotency_key).first()
-        if existing:return _order_view(db,existing)
-        raise HTTPException(409,'订单创建冲突，请使用新的幂等键重试')
-    db.refresh(order)
-    return _order_view(db,order)
+        if existing:return replay(existing)
+        raise HTTPException(409,'订单创建冲突，请重试')
+    except Exception:
+        db.rollback();raise
+    db.refresh(order);return _order_view(db,order)
 
 @router.get('/orders')
 def my_orders(user=Depends(current_user),db:Session=Depends(db_session)):
+    expire_due_orders()
     rows=db.query(CommerceOrder).filter_by(user_id=user.id).order_by(CommerceOrder.created_at.desc()).limit(100).all()
     return [_order_view(db,x) for x in rows]
 
 @router.get('/orders/{order_id}')
 def order_detail(order_id:str,user=Depends(current_user),db:Session=Depends(db_session)):
+    expire_due_orders()
     row=db.get(CommerceOrder,order_id)
     if not row or row.user_id!=user.id:raise HTTPException(404,'订单不存在')
     return _order_view(db,row)
 
 @router.post('/orders/{order_id}/payment-intents')
 def create_payment_intent(order_id:str,user=Depends(current_user),db:Session=Depends(db_session)):
+    expire_due_orders()
     order=db.get(CommerceOrder,order_id)
     if not order or order.user_id!=user.id:raise HTTPException(404,'订单不存在')
     if order.status!='pending_payment':raise HTTPException(409,'当前订单不能发起支付')
@@ -149,7 +160,11 @@ def create_payment_intent(order_id:str,user=Depends(current_user),db:Session=Dep
     status='not_configured' if not provider else 'adapter_unavailable'
     message='支付服务尚未配置，订单保持待支付；不会扣款，也不会激活会员或赛事权益。' if not provider else '检测到支付渠道配置，但该渠道适配器尚未接入；订单保持待支付。'
     payment=CommercePayment(order_id=order.id,provider=provider or 'unconfigured',status=status,amount_cents=order.total_cents,currency=order.currency,idempotency_key='order:'+order.id,message=message)
-    db.add(payment);db.flush();audit(db,user,'commerce.payment.intent:'+payment.id);db.commit();db.refresh(payment)
+    try:
+        db.add(payment);db.flush();audit(db,user,'commerce.payment.intent:'+payment.id);db.commit();db.refresh(payment)
+    except IntegrityError:
+        db.rollback()
+        payment=db.query(CommercePayment).filter_by(idempotency_key='order:'+order.id).one()
     return {'payment':{'id':payment.id,'status':payment.status,'provider':payment.provider,'message':payment.message},'order_status':order.status}
 
 @router.post('/orders/{order_id}/cancel')
@@ -159,10 +174,12 @@ def cancel_order(order_id:str,user=Depends(current_user),db:Session=Depends(db_s
     if order.status=='cancelled':return _order_view(db,order)
     if order.status!='pending_payment':raise HTTPException(409,'只有待支付订单可以取消')
     if db.query(CommercePayment).filter_by(order_id=order.id,status='succeeded').first():raise HTTPException(409,'已支付订单必须走售后退款')
-    for line in db.query(CommerceOrderItem).filter_by(order_id=order.id).all():
-        product=db.get(CommerceProduct,line.product_id)
-        if product and product.stock_on_hand is not None:product.stock_reserved=max(0,product.stock_reserved-line.quantity)
-    order.status='cancelled';audit(db,user,'commerce.order.cancel:'+order.id);db.commit();db.refresh(order)
+    try:
+        cancel_once(db,order.id)
+        audit(db,user,'commerce.order.cancel:'+order.id);db.commit();db.refresh(order)
+    except Exception:
+        db.rollback();raise
+    if order.status!='cancelled':raise HTTPException(409,'订单状态已变化，请刷新')
     return _order_view(db,order)
 
 @admin_router.get('/products')
@@ -183,11 +200,23 @@ def admin_create_product(body:ProductInput,db:Session=Depends(db_session),actor=
 def admin_update_product(product_id:str,body:ProductInput,db:Session=Depends(db_session),actor=Depends(admin)):
     row=db.get(CommerceProduct,product_id)
     if not row:raise HTTPException(404,'商品不存在')
-    if db.query(CommerceOrderItem).filter_by(product_id=row.id).count() and (body.sku!=row.sku or body.price_cents!=row.price_cents or body.product_type!=row.product_type):
-        raise HTTPException(409,'商品已产生订单，不允许修改 SKU、价格或商品类型；请新建 SKU')
+    if db.query(CommerceOrderItem).filter_by(product_id=row.id).count() and (body.sku!=row.sku or body.product_type!=row.product_type):
+        raise HTTPException(409,'商品已产生订单，不允许修改 SKU 或商品类型；请新建 SKU')
     if body.event_id and not db.get(Event,body.event_id):raise HTTPException(404,'关联活动不存在')
-    for key,value in body.model_dump().items():setattr(row,key,value)
-    audit(db,actor,'commerce.product.update:'+row.id);db.commit();db.refresh(row)
+    values=body.model_dump()
+    query=db.query(CommerceProduct).filter_by(id=row.id)
+    if (body.stock_on_hand is None)!=(row.stock_on_hand is None):
+        from sqlalchemy import exists
+        pending=exists().where(CommerceOrderItem.product_id==row.id).where(CommerceOrderItem.order_id==CommerceOrder.id).where(CommerceOrder.status=='pending_payment')
+        query=query.filter(~pending,CommerceProduct.stock_reserved==0)
+    if body.stock_on_hand is not None:query=query.filter(CommerceProduct.stock_reserved<=body.stock_on_hand)
+    try:
+        if query.update(values,synchronize_session=False)!=1:raise HTTPException(409,'库存总量不能小于已预占库存')
+        audit(db,actor,'commerce.product.update:'+row.id);db.commit();db.refresh(row)
+    except IntegrityError:
+        db.rollback();raise HTTPException(409,'SKU 已存在')
+    except Exception:
+        db.rollback();raise
     return {**_product_view(row),'status':row.status}
 
 @admin_router.post('/products/{product_id}/publish')

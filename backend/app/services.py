@@ -61,5 +61,11 @@ async def worker():
         db.query(Job).filter_by(status='running').update({'status':'queued'})
         db.commit()
     while True:
+        from .commerce_stock import expire_due_orders
+        try:
+            await asyncio.to_thread(expire_due_orders)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception('Order expiry failed; will retry without stopping model jobs')
         await asyncio.to_thread(process_one)
         await asyncio.sleep(1)
