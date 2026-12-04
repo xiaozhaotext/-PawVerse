@@ -3,6 +3,7 @@ from datetime import timedelta
 import secrets, hmac
 from ..models import PasswordResetToken, now
 from ..security import is_user_suspended
+from ..runtime_config import load_runtime_config
 from ..schemas import PasswordChangeInput, PasswordForgotInput, PasswordResetInput
 
 @router.get('/health')
@@ -52,6 +53,8 @@ def change_password(data:PasswordChangeInput,response:Response,user:User=Depends
 
 @router.post('/auth/password/forgot')
 def forgot_password(data:PasswordForgotInput,db:Session=Depends(db_session)):
+    if load_runtime_config().production:
+        raise HTTPException(501,'生产环境尚未配置安全的邮件重置通道，请联系管理员完成身份核验。')
     # Desktop-only recovery: a short-lived token is written to the local app
     # data folder. No email is sent or falsely reported as sent.
     user=db.query(User).filter_by(email=data.email).first()
