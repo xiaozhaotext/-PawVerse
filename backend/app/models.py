@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Text, ForeignKey, DateTime, Integer, Boolean, UniqueConstraint, Index, text
+from sqlalchemy import Column, String, Text, ForeignKey, DateTime, Integer, Boolean, UniqueConstraint, CheckConstraint, Index, text
 from .core import Base
 
 def uid(): return str(uuid.uuid4())
@@ -8,6 +8,16 @@ def now(): return datetime.now(timezone.utc).replace(tzinfo=None)
 class Row:
     id = Column(String(36), primary_key=True, default=uid)
     created_at = Column(DateTime, default=now, nullable=False)
+
+class CommerceCartItem(Row, Base):
+    __tablename__ = 'commerce_cart_items'
+    user_id = Column(ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    product_id = Column(ForeignKey('commerce_products.id', ondelete='CASCADE'), nullable=False)
+    quantity = Column(Integer, nullable=False)
+    __table_args__ = (
+        UniqueConstraint('user_id', 'product_id', name='uq_cart_user_product'),
+        CheckConstraint('quantity >= 1 AND quantity <= 20', name='ck_cart_quantity'),
+    )
 class User(Row, Base):
     __tablename__='users'
     email=Column(String(254), unique=True, nullable=False)
