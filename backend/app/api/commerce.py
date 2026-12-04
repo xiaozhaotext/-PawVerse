@@ -115,7 +115,9 @@ def create_order(body:OrderInput,user=Depends(current_user),db:Session=Depends(d
         if product.price_cents<=0:raise HTTPException(409,'商品价格未配置，暂不可下单')
         if product.product_type=='event_fee':
             event=db.get(Event,product.event_id) if product.event_id else None
-            if not event or event.status not in ('signup_open','active'):raise HTTPException(409,'关联赛事当前未开放付费报名')
+            if not event or event.status not in ('signup_open','ongoing'):raise HTTPException(409,'关联赛事当前未开放付费报名')
+            if not (event.signup_starts_at or event.starts_at) <= utcnow() <= (event.signup_ends_at or event.ends_at):
+                raise HTTPException(409,'当前不在赛事报名时间内')
         products.append((product,quantity));total+=product.price_cents*quantity
     if total<=0 or total>100000000:raise HTTPException(422,'订单金额超出可支付范围')
     try:
