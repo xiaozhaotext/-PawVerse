@@ -115,7 +115,9 @@ def create_order(body:OrderInput,user=Depends(current_user),db:Session=Depends(d
         if product.price_cents<=0:raise HTTPException(409,'商品价格未配置，暂不可下单')
         if product.product_type=='event_fee':
             event=db.get(Event,product.event_id) if product.event_id else None
-            if not event or event.status not in ('signup_open','active'):raise HTTPException(409,'关联赛事当前未开放付费报名')
+            if not event or event.status not in ('signup_open','ongoing'):raise HTTPException(409,'关联赛事当前未开放付费报名')
+            if not (event.signup_starts_at or event.starts_at) <= utcnow() <= (event.signup_ends_at or event.ends_at):
+                raise HTTPException(409,'当前不在赛事报名时间内')
         products.append((product,quantity));total+=product.price_cents*quantity
     if total<=0 or total>100000000:raise HTTPException(422,'订单金额超出可支付范围')
     try:
@@ -190,14 +192,14 @@ def cancel_order(order_id:str,user=Depends(current_user),db:Session=Depends(db_s
 
 @admin_router.get('/products')
 def admin_products(db:Session=Depends(db_session),actor=Depends(admin)):
-    return [{**_product_view(x),'status':x.status,'external_url':x.external_url,'stock_reserved':x.stock_reserved} for x in db.query(CommerceProduct).order_by(CommerceProduct.created_at.desc()).all()]
+    return [{**_product_view(x),'status':x.status,'external_url':x.external_url,'stock_on_hand':x.stock_on_hand,'stock_reserved':x.stock_reserved} for x in db.query(CommerceProduct).order_by(CommerceProduct.created_at.desc()).all()]
 
 @admin_router.post('/products',status_code=201)
 def admin_create_product(body:ProductInput,db:Session=Depends(db_session),actor=Depends(admin)):
     if body.event_id and not db.get(Event,body.event_id):raise HTTPException(404,'关联活动不存在')
     row=CommerceProduct(**body.model_dump(),status='draft',created_by=actor.id)
-    db.add(row);db.flush();audit(db,actor,'commerce.product.create:'+row.id)
-    try:db.commit()
+    try:
+        db.add(row);db.flush();audit(db,actor,'commerce.product.create:'+row.id);db.commit()
     except IntegrityError:
         db.rollback();raise HTTPException(409,'SKU 已存在')
     db.refresh(row);return {**_product_view(row),'status':row.status}
@@ -237,7 +239,25 @@ def admin_publish_product(product_id:str,db:Session=Depends(db_session),actor=De
 @admin_router.get('/orders')
 def admin_orders(db:Session=Depends(db_session),actor=Depends(admin)):
     rows=db.query(CommerceOrder).order_by(CommerceOrder.created_at.desc()).limit(500).all()
-    return [_order_view(db,x) for x in rows]
+    result=[]
+    for row in rows:
+        buyer=db.get(User,row.user_id);pet=db.get(Pet,row.pet_id)
+        result.append({**_order_view(db,row),'buyer_email':buyer.email if buyer else '', 'pet_name':pet.name if pet else ''})
+    return result
+
+@admin_router.post('/products/{product_id}/unpublish')
+def admin_unpublish_product(product_id:str,db:Session=Depends(db_session),actor=Depends(admin)):
+    row=db.get(CommerceProduct,product_id)
+    if not row:raise HTTPException(404,'商品不存在')
+    row.status='draft';audit(db,actor,'commerce.product.unpublish:'+row.id);db.commit()
+    return {'id':row.id,'status':row.status}
+
+@admin_router.delete('/products/{product_id}')
+def admin_archive_product(product_id:str,db:Session=Depends(db_session),actor=Depends(admin)):
+    row=db.get(CommerceProduct,product_id)
+    if not row:raise HTTPException(404,'商品不存在')
+    row.status='archived';audit(db,actor,'commerce.product.archive:'+row.id);db.commit()
+    return {'id':row.id,'status':row.status}
 
 @admin_router.get('/payments')
 def admin_payments(db:Session=Depends(db_session),actor=Depends(admin)):

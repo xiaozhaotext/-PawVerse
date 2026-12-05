@@ -93,13 +93,22 @@ def main():
         participant_pet_id=participant_pet.json()['id']
         # Real persistent cart: operator creates a fixture, buyer reloads and
         # checks out; unpaid orders must not grant purchase entitlements.
-        product_response=page.request.post(BASE+'/api/admin/commerce/products',data=json.dumps({
-            'sku':'E2E-CART-'+uuid.uuid4().hex[:8], 'title':'购物车验收商品',
-            'product_type':'virtual_item','price_cents':1990,'stock_on_hand':3
-        }),headers={'Content-Type':'application/json'})
-        assert product_response.status==201,product_response.text()
-        product_id=product_response.json()['id']
-        assert page.request.post(BASE+f'/api/admin/commerce/products/{product_id}/publish').status==200
+        cart_sku='E2E-CART-'+uuid.uuid4().hex[:8]
+        page.goto(BASE+'/admin')
+        page.get_by_role('button',name='商城管理',exact=True).click()
+        page.get_by_label('商品名称',exact=True).fill('购物车验收商品')
+        page.get_by_label('SKU 编码',exact=True).fill(cart_sku)
+        page.get_by_label('售价（元）',exact=True).fill('19.90')
+        page.get_by_label('库存总量',exact=True).fill('3')
+        page.get_by_role('button',name='保存商品草稿',exact=True).click()
+        page.get_by_role('status').filter(has_text='商品草稿已保存').wait_for()
+        item=page.locator('.commerce-row').filter(has_text=cart_sku)
+        item.get_by_role('button',name='上架',exact=True).click()
+        page.get_by_role('status').filter(has_text='商品已上架').wait_for()
+        stored=page.request.get(BASE+'/api/admin/commerce/products').json()
+        product_id=next(x['id'] for x in stored if x['sku']==cart_sku)
+        assert participant_page.request.post(BASE+f'/api/admin/commerce/products/{product_id}/unpublish').status==403
+        page.screenshot(path=str(SHOTS/'09-admin-commerce.png'),full_page=True)
         participant_page.goto(BASE+'/shop')
         participant_page.get_by_role('button',name='加入购物车',exact=True).click()
         participant_page.locator('.shop-line').wait_for()
@@ -118,6 +127,21 @@ def main():
         assert participant_page.request.get(BASE+'/api/commerce/cart').json()==[]
         assert participant_page.request.get(BASE+'/api/commerce/memberships').json()==[]
         assert page.request.get(BASE+'/api/commerce/orders/'+placed[0]['id']).status==404
+        page.get_by_role('button',name='刷新数据',exact=True).click()
+        page.get_by_role('heading',name=placed[0]['order_no'],exact=True).wait_for()
+        item=page.locator('.commerce-row').filter(has_text=cart_sku).first
+        item.get_by_role('button',name='编辑',exact=True).click()
+        page.get_by_label('售价（元）',exact=True).fill('24.90')
+        page.get_by_label('库存总量',exact=True).fill('4')
+        page.get_by_role('button',name='保存修改',exact=True).click()
+        page.get_by_role('status').filter(has_text='商品已更新').wait_for()
+        item.get_by_role('button',name='下架',exact=True).click()
+        page.get_by_role('status').filter(has_text='商品已下架').wait_for()
+        assert participant_page.request.get(BASE+f'/api/commerce/products/{product_id}').status==404
+        item.get_by_role('button',name='归档',exact=True).click()
+        page.get_by_role('status').filter(has_text='商品已归档').wait_for()
+        unchanged=participant_page.request.get(BASE+'/api/commerce/orders/'+placed[0]['id']).json()
+        assert unchanged['items'][0]['unit_price_cents']==1990 and unchanged['total_cents']==3980
         participant_page.screenshot(path=str(SHOTS/'08-persistent-cart-checkout.png'),full_page=True)
         fixture=ROOT/'.test-data'/'photo.png'
         from PIL import Image

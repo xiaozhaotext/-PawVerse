@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import {computed,onMounted,ref} from 'vue'
 import {api} from '../api/client.mjs'
+import AdminCommerce from './AdminCommerce.vue'
 const tab=ref('overview'),loading=ref(false),error=ref(''),success=ref(''),query=ref(''),needsAdmin=ref(false),bootstrapClosed=ref(false),setupCode=ref(''),claiming=ref(false)
 const dashboard=ref<any>({}),users=ref<any[]>([]),pets=ref<any[]>([]),logs=ref<any[]>([]),assets=ref<any>({}),challenges=ref<any[]>([]),awardEntryId=ref(''),awardLabel=ref(''),eventTemplates=ref<any[]>([]),eventInstances=ref<any[]>([]),eventUsers=ref<any[]>([]),eventForm=ref<any>({name:'14天穿搭挑战模板',category:'community',duration_days:14,watermark_enabled:true}),eventCreate=ref<any>({template_id:'',title:'春日穿搭挑战',description:'晒出宠物最喜欢的春日造型。',starts_at:''}),watermarkUserId=ref(''),watermarkLinks=ref<any>({}),attribution=ref<any>({}),marathons=ref<any[]>([]),pageants=ref<any[]>([]),pageantForm=ref<any>({title:'PawVerse 年度萌宠线上选美',description:'上传真实宠物作品，参与公开展示与投票。',rules:'每位用户每场选美提交一只宠物的一份真实照片作品；禁止自投；每位账号及设备每场仅可投票一次；禁止虚假图片、刷票与不当内容。',pageant_group:'mixed',jury_weight:70,public_vote_weight:30,starts_at:'',ends_at:''}),pageantScoreInputs=ref<any>({}),marathonForm=ref<any>({title:'爪宇宙线上陪伴马拉松',description:'和宠物一起完成目标里程。',target_km:5,signup_starts_at:'',starts_at:'',ends_at:''})
 const challengeForm=ref({title:'春日穿搭挑战',description:'晒出宠物最喜欢的春日造型。',rules:'每位用户每场活动提交一份作品；每位用户每场活动可投一票；不可为自己的作品投票。',starts_at:'',ends_at:''})
 const config=ref<any>({pages:{home:{title:'它的每一面，都值得被珍藏。',subtitle:'给现实里的小伙伴，一个数字世界的家。',hero_image:'',published:true}},settings:{site_name:'PawVerse 爪宇宙',tagline:'陪它走过一生。',logo_url:'',announcement:'',customer_service:''},features:{},content:{announcement_title:'',announcement_body:'',banners:[],announcements:[]}})
-const tabs=[{id:'overview',label:'数据总览',icon:'◫',group:'工作台'},{id:'users',label:'用户管理',icon:'♙',group:'用户与内容'},{id:'pets',label:'宠物档案',icon:'♡',group:'用户与内容'},{id:'challenges',label:'活动管理',icon:'✿',group:'用户与内容'},{id:'pageants',label:'线上选美',icon:'✧',group:'用户与内容'},{id:'eventEngine',label:'通用事件引擎',icon:'◷',group:'用户与内容'},{id:'marathons',label:'线上马拉松',icon:'↗',group:'用户与内容'},{id:'pages',label:'页面装修',icon:'▧',group:'内容运营'},{id:'content',label:'内容管理',icon:'▤',group:'内容运营'},{id:'assets',label:'3D资产管理',icon:'◇',group:'内容运营'},{id:'features',label:'功能开关',icon:'◉',group:'平台配置'},{id:'settings',label:'站点设置',icon:'⚙',group:'平台配置'},{id:'logs',label:'管理员日志',icon:'≋',group:'平台配置'}]
+const tabs=[{id:'commerce',label:'商城管理',icon:'▦',group:'商业运营'},{id:'overview',label:'数据总览',icon:'◫',group:'工作台'},{id:'users',label:'用户管理',icon:'♙',group:'用户与内容'},{id:'pets',label:'宠物档案',icon:'♡',group:'用户与内容'},{id:'challenges',label:'活动管理',icon:'✿',group:'用户与内容'},{id:'pageants',label:'线上选美',icon:'✧',group:'用户与内容'},{id:'eventEngine',label:'通用事件引擎',icon:'◷',group:'用户与内容'},{id:'marathons',label:'线上马拉松',icon:'↗',group:'用户与内容'},{id:'pages',label:'页面装修',icon:'▧',group:'内容运营'},{id:'content',label:'内容管理',icon:'▤',group:'内容运营'},{id:'assets',label:'3D资产管理',icon:'◇',group:'内容运营'},{id:'features',label:'功能开关',icon:'◉',group:'平台配置'},{id:'settings',label:'站点设置',icon:'⚙',group:'平台配置'},{id:'logs',label:'管理员日志',icon:'≋',group:'平台配置'}]
 const title=computed(()=>tabs.find(x=>x.id===tab.value)?.label||'平台管理')
 const filteredUsers=computed(()=>users.value.filter(u=>(u.name+' '+u.email).toLowerCase().includes(query.value.toLowerCase())))
 const filteredPets=computed(()=>pets.value.filter(p=>(p.name+' '+p.owner).toLowerCase().includes(query.value.toLowerCase())))
@@ -84,7 +85,7 @@ onMounted(load)
  <aside class="admin-sidebar">
   <RouterLink to="/dashboard" class="admin-brand"><span class="admin-brand-mark">✿</span><span>PAWVERSE<small>ADMIN CONSOLE</small></span></RouterLink>
   <div class="admin-workspace"><span class="workspace-avatar">P</span><span><strong>爪宇宙运营中心</strong><small>平台工作空间</small></span><span class="workspace-more">⌄</span></div>
-  <div v-for="group in groups" :key="group" class="admin-nav-group"><div class="admin-nav-label">{{group}}</div><button v-for="t in tabs.filter(x=>x.group===group)" :key="t.id" :class="{active:tab===t.id}" @click="select(t.id)"><span class="admin-nav-icon">{{t.icon}}</span>{{t.label}}<span v-if="tab===t.id" class="active-mark"></span></button></div>
+  <div v-for="group in groups" :key="group" class="admin-nav-group"><div class="admin-nav-label">{{group}}</div><button v-for="t in tabs.filter(x=>x.group===group)" :key="t.id" :class="{active:tab===t.id}" @click="select(t.id)"><span class="admin-nav-icon" aria-hidden="true">{{t.icon}}</span>{{t.label}}<span v-if="tab===t.id" class="active-mark"></span></button></div>
   <RouterLink to="/admin/memorial-leads" class="back-to-site">♡ <span>纪念服务意向线索</span></RouterLink>
   <div class="admin-sidebar-bottom"><div class="admin-online"><i></i> 管理服务已连接</div><RouterLink to="/dashboard" class="back-to-site">↗ <span>返回宠物乐园前台</span></RouterLink></div>
  </aside>
@@ -93,6 +94,7 @@ onMounted(load)
   <div v-if="error" class="admin-alert error-alert"><span>!</span>{{error}}<button @click="error=''">×</button></div>
   <div v-if="success" class="admin-alert success-alert"><span>✓</span>{{success}}<button @click="success=''">×</button></div>
   <div v-if="loading" class="admin-loading"><span></span>正在同步平台数据…</div>
+  <AdminCommerce v-if="tab==='commerce'" />
   <template v-if="tab==='overview'">
    <section class="admin-welcome"><div><span class="welcome-kicker">GOOD DAY, ADMIN ✦</span><h2>让每一份陪伴，<br>都有迹可循。</h2><p>这里是 PawVerse 的运营控制中心，查看平台状态并管理你的数字宠物世界。</p></div><div class="welcome-illustration"><div class="welcome-ring"></div><span>♡</span><i>✦</i></div></section>
    <div class="admin-section-heading"><div><h2>平台概览</h2><p>核心业务数据 · 实时读取当前数据库</p></div><button class="admin-ghost-button" @click="load">↻ 刷新数据</button></div>
