@@ -21,7 +21,8 @@ def main():
         # P0: claim the single first administrator with the one-time local credential.
         setup_file=Path(os.environ['PAW_STORAGE']).parent/'admin-setup.txt'
         assert setup_file.exists(), 'first-admin setup credential was not generated'
-        page.get_by_role('link',name='初始化管理后台').click()
+        assert page.get_by_role('link',name='初始化管理后台').count() == 0
+        page.goto(BASE + '/admin')
         page.get_by_label('管理员初始化码').fill(setup_file.read_text('utf-8').strip())
         page.get_by_role('button',name='设为平台管理员').click()
         page.get_by_role('heading',name='数据总览').wait_for(timeout=15000)
@@ -86,7 +87,8 @@ def main():
         participant_page.wait_for_url('**/dashboard')
         assert participant_page.get_by_role('link',name='初始化管理后台').count()==0, 'ordinary user must not see a bootstrap entry after admin initialization'
         participant_page.goto(BASE+'/admin')
-        participant_page.get_by_role('heading',name='管理员初始化已关闭').wait_for()
+        participant_page.wait_for_url('**/admin/login')
+        participant_page.get_by_label('管理员账号').wait_for()
         assert participant_page.get_by_label('管理员初始化码').count()==0, 'closed bootstrap screen must not expose a claim form'
         participant_pet=participant_page.request.post(BASE+'/api/pets',data=json.dumps({'name':'春日团子','species':'cat'}),headers={'Content-Type':'application/json'})
         assert participant_pet.status==201,participant_pet.text()
