@@ -2,6 +2,15 @@
 import {computed,onMounted,ref} from 'vue'
 import {api} from '../api/client.mjs'
 import AdminCommerce from './AdminCommerce.vue'
+async function logout() {
+  error.value = ''
+  try {
+    await api('/auth/logout', {method: 'POST'})
+    window.location.assign('/admin/login')
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : '退出失败，请重试'
+  }
+}
 const tab=ref('overview'),loading=ref(false),error=ref(''),success=ref(''),query=ref(''),needsAdmin=ref(false),bootstrapClosed=ref(false),setupCode=ref(''),claiming=ref(false)
 const dashboard=ref<any>({}),users=ref<any[]>([]),pets=ref<any[]>([]),logs=ref<any[]>([]),assets=ref<any>({}),challenges=ref<any[]>([]),awardEntryId=ref(''),awardLabel=ref(''),eventTemplates=ref<any[]>([]),eventInstances=ref<any[]>([]),eventUsers=ref<any[]>([]),eventForm=ref<any>({name:'14天穿搭挑战模板',category:'community',duration_days:14,watermark_enabled:true}),eventCreate=ref<any>({template_id:'',title:'春日穿搭挑战',description:'晒出宠物最喜欢的春日造型。',starts_at:''}),watermarkUserId=ref(''),watermarkLinks=ref<any>({}),attribution=ref<any>({}),marathons=ref<any[]>([]),pageants=ref<any[]>([]),pageantForm=ref<any>({title:'PawVerse 年度萌宠线上选美',description:'上传真实宠物作品，参与公开展示与投票。',rules:'每位用户每场选美提交一只宠物的一份真实照片作品；禁止自投；每位账号及设备每场仅可投票一次；禁止虚假图片、刷票与不当内容。',pageant_group:'mixed',jury_weight:70,public_vote_weight:30,starts_at:'',ends_at:''}),pageantScoreInputs=ref<any>({}),marathonForm=ref<any>({title:'爪宇宙线上陪伴马拉松',description:'和宠物一起完成目标里程。',target_km:5,signup_starts_at:'',starts_at:'',ends_at:''})
 const challengeForm=ref({title:'春日穿搭挑战',description:'晒出宠物最喜欢的春日造型。',rules:'每位用户每场活动提交一份作品；每位用户每场活动可投一票；不可为自己的作品投票。',starts_at:'',ends_at:''})
@@ -90,7 +99,7 @@ onMounted(load)
   <div class="admin-sidebar-bottom"><div class="admin-online"><i></i> 管理服务已连接</div><a href="/dashboard" class="back-to-site">↗ <span>返回宠物乐园前台</span></a></div>
  </aside>
  <main class="admin-content">
-  <header class="admin-header"><div><div class="admin-breadcrumb">管理中心 <span>/</span> {{title}}</div><h1>{{title}}</h1></div><div class="admin-header-right"><span class="admin-date">PAWVERSE · CONTROL CENTER</span><span class="admin-avatar">P</span></div></header>
+  <header class="admin-header"><div><div class="admin-breadcrumb">管理中心 <span>/</span> {{title}}</div><h1>{{title}}</h1></div><div class="admin-header-right"><span class="admin-date">PAWVERSE · CONTROL CENTER</span><button class="secondary" @click="logout">退出后台</button><span class="admin-avatar">P</span></div></header>
   <div v-if="error" class="admin-alert error-alert"><span>!</span>{{error}}<button @click="error=''">×</button></div>
   <div v-if="success" class="admin-alert success-alert"><span>✓</span>{{success}}<button @click="success=''">×</button></div>
   <div v-if="loading" class="admin-loading"><span></span>正在同步平台数据…</div>
