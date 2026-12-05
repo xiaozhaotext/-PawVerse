@@ -4,7 +4,6 @@ import Welcome from '../pages/Welcome.vue'
 import Auth from '../pages/Auth.vue'
 import Pets from '../pages/Pets.vue'
 import PetEditor from '../pages/PetEditor.vue'
-import Admin from '../pages/Admin.vue'
 import Challenges from '../pages/Challenges.vue'
 import Pageants from '../pages/Pageants.vue'
 import HonorWall from '../pages/HonorWall.vue'
@@ -12,7 +11,6 @@ import ChallengeDetail from '../pages/ChallengeDetail.vue'
 import Marathons from '../pages/Marathons.vue'
 import Shop from '../pages/Shop.vue'
 import MemorialServiceLeads from '../pages/MemorialServiceLeads.vue'
-import AdminMemorialLeads from '../pages/AdminMemorialLeads.vue'
 import MemorialPage from '../pages/MemorialPage.vue'
 const router=createRouter({history:createWebHistory(),routes:[
  {path:'/',component:Welcome}, {path:'/login',component:Auth},{path:'/register',component:Auth},
@@ -32,11 +30,9 @@ const router=createRouter({history:createWebHistory(),routes:[
  {path:'/marathons',component:Marathons},
  {path:'/shop',component:Shop,meta:{auth:true}},
  {path:'/memorial-service',component:MemorialServiceLeads,meta:{auth:true}},
- {path:'/admin/memorial-leads',component:AdminMemorialLeads,meta:{auth:true,admin:true}},
  {path:'/share/challenges/:id',component:ChallengeDetail},
  {path:'/pageants/:id',component:ChallengeDetail},
  {path:'/challenges/:id',component:ChallengeDetail},
- {path:'/admin',component:Admin,meta:{auth:true,admin:true}},
  {path:'/:pathMatch(.*)*',redirect:'/dashboard'}]})
 router.beforeEach(async to=>{const session=useSession();if(!session.loaded)await session.refresh();if(to.meta.auth&&!session.user)return '/login';if(to.path==='/memorial-service'){try{const response=await fetch('/api/site-config');if(!response.ok)return '/';const config=await response.json();if(!config?.features?.memorial)return '/'}catch{return '/'}}})
 export default router
