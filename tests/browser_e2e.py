@@ -21,7 +21,8 @@ def main():
         # P0: claim the single first administrator with the one-time local credential.
         setup_file=Path(os.environ['PAW_STORAGE']).parent/'admin-setup.txt'
         assert setup_file.exists(), 'first-admin setup credential was not generated'
-        page.get_by_role('link',name='初始化管理后台').click()
+        assert page.get_by_role('link',name='初始化管理后台').count() == 0
+        page.goto(BASE + '/admin')
         page.get_by_label('管理员初始化码').fill(setup_file.read_text('utf-8').strip())
         page.get_by_role('button',name='设为平台管理员').click()
         page.get_by_role('heading',name='数据总览').wait_for(timeout=15000)
@@ -86,7 +87,8 @@ def main():
         participant_page.wait_for_url('**/dashboard')
         assert participant_page.get_by_role('link',name='初始化管理后台').count()==0, 'ordinary user must not see a bootstrap entry after admin initialization'
         participant_page.goto(BASE+'/admin')
-        participant_page.get_by_role('heading',name='管理员初始化已关闭').wait_for()
+        participant_page.wait_for_url('**/admin/login')
+        participant_page.get_by_label('管理员账号').wait_for()
         assert participant_page.get_by_label('管理员初始化码').count()==0, 'closed bootstrap screen must not expose a claim form'
         participant_pet=participant_page.request.post(BASE+'/api/pets',data=json.dumps({'name':'春日团子','species':'cat'}),headers={'Content-Type':'application/json'})
         assert participant_pet.status==201,participant_pet.text()
@@ -102,13 +104,34 @@ def main():
         page.get_by_label('库存总量',exact=True).fill('3')
         page.get_by_role('button',name='保存商品草稿',exact=True).click()
         page.get_by_role('status').filter(has_text='商品草稿已保存').wait_for()
-        item=page.locator('.commerce-row').filter(has_text=cart_sku)
+        item=page.locator('.commerce-row').filter(has_text=cart_sku + ' ·')
         item.get_by_role('button',name='上架',exact=True).click()
         page.get_by_role('status').filter(has_text='商品已上架').wait_for()
         stored=page.request.get(BASE+'/api/admin/commerce/products').json()
         product_id=next(x['id'] for x in stored if x['sku']==cart_sku)
         assert participant_page.request.post(BASE+f'/api/admin/commerce/products/{product_id}/unpublish').status==403
         page.screenshot(path=str(SHOTS/'09-admin-commerce.png'),full_page=True)
+        shelf_url = BASE + f'/pets/{participant_pet_id}/wardrobe'
+        extra_products = []
+        for number in range(3):
+            title = f'橱窗验收 {number + 1}'
+            created = page.request.post(BASE + '/api/admin/commerce/products', data={
+                'sku': f'{cart_sku}-{number}', 'title': title, 'product_type': 'virtual_item',
+                'price_cents': 100, 'stock_on_hand': 1, 'currency': 'CNY',
+            })
+            assert created.ok, created.text()
+            entry_id = next(row['id'] for row in page.request.get(BASE + '/api/admin/commerce/products').json() if row['title'] == title)
+            assert page.request.post(BASE + f'/api/admin/commerce/products/{entry_id}/publish').ok
+            extra_products.append((entry_id, title))
+        participant_page.goto(shelf_url)
+        for title in ['购物车验收商品', *(title for _, title in extra_products)]:
+            participant_page.get_by_text(title, exact=True).wait_for()
+        for entry_id, title in extra_products:
+            assert page.request.post(BASE + f'/api/admin/commerce/products/{entry_id}/unpublish').ok
+        participant_page.reload()
+        participant_page.get_by_text('购物车验收商品', exact=True).wait_for()
+        for _, title in extra_products:
+            assert participant_page.get_by_text(title, exact=True).count() == 0
         participant_page.goto(BASE+'/shop')
         participant_page.get_by_role('button',name='加入购物车',exact=True).click()
         participant_page.locator('.shop-line').wait_for()
@@ -129,7 +152,7 @@ def main():
         assert page.request.get(BASE+'/api/commerce/orders/'+placed[0]['id']).status==404
         page.get_by_role('button',name='刷新数据',exact=True).click()
         page.get_by_role('heading',name=placed[0]['order_no'],exact=True).wait_for()
-        item=page.locator('.commerce-row').filter(has_text=cart_sku).first
+        item=page.locator('.commerce-row').filter(has_text=cart_sku + ' ·').first
         item.get_by_role('button',name='编辑',exact=True).click()
         page.get_by_label('售价（元）',exact=True).fill('24.90')
         page.get_by_label('库存总量',exact=True).fill('4')

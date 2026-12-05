@@ -38,4 +38,6 @@ if dist.exists():
     @app.get('/{path:path}',include_in_schema=False)
     def spa(path:str):
         if path.startswith('api/'):return JSONResponse({'detail':'Not found'},status_code=404)
+        if path == 'admin' or path.startswith('admin/'):
+            return FileResponse(dist/'admin.html')
         return FileResponse(dist/'index.html')

@@ -24,7 +24,8 @@ def main():
         page.get_by_label('密码').fill('PawVerseExeTest123')
         page.get_by_role('button',name='注册并进入').click()
         page.wait_for_url('**/dashboard')
-        page.get_by_role('link',name='初始化管理后台').click()
+        assert page.get_by_role('link',name='初始化管理后台').count() == 0
+        page.goto(BASE + '/admin')
         page.get_by_label('管理员初始化码').fill(token)
         page.get_by_role('button',name='设为平台管理员').click()
         page.get_by_role('heading',name='数据总览').wait_for(timeout=15000)
