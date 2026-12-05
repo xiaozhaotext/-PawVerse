@@ -7,6 +7,7 @@ PY=ROOT/'.venv'/'Scripts'/'python.exe' if os.name=='nt' else ROOT/'.venv'/'bin'/
 def run(args,cwd=ROOT):
     subprocess.run([str(a) for a in args],cwd=cwd,check=True)
 def main():
+    entry_path = '/admin' if '--local-admin' in sys.argv else '/'
     if sys.version_info<(3,12):raise RuntimeError('Python 3.12+ required')
     # Existing instance is detected before doing installation or starting another worker.
     with socket.socket() as sock:
@@ -15,7 +16,7 @@ def main():
             import urllib.request,json
             try:
                 with urllib.request.urlopen('http://127.0.0.1:8766/api/health',timeout=2) as r:health=json.load(r)
-                if health.get('app')=='pawverse':webbrowser.open('http://127.0.0.1:8766');return
+                if health.get('app')=='pawverse':webbrowser.open('http://127.0.0.1:8766' + entry_path);return
             except Exception:pass
             raise RuntimeError('Port 8766 is occupied. Stop the conflicting service before starting PawVerse.')
     if not PY.exists():run([sys.executable,'-m','venv','--without-pip','.venv'])
@@ -37,7 +38,7 @@ def main():
         import time,urllib.request
         for _ in range(30):
             try:
-                urllib.request.urlopen('http://127.0.0.1:8766/api/health',timeout=1).close();webbrowser.open('http://127.0.0.1:8766');return
+                urllib.request.urlopen('http://127.0.0.1:8766/api/health',timeout=1).close();webbrowser.open('http://127.0.0.1:8766' + entry_path);return
             except Exception:time.sleep(1)
     threading.Thread(target=open_when_ready,daemon=True).start()
     run([PY,'-m','uvicorn','app.main:app','--app-dir','backend','--host','127.0.0.1','--port','8766'])

@@ -26,6 +26,7 @@ def log(message):
         stream.write(f"[{stamp}] {message}\n")
 
 def main():
+    entry_path = '/admin' if '--local-admin' in sys.argv else '/'
     log(f"Starting PawVerse; root={ROOT}; frozen={getattr(sys, 'frozen', False)}")
     backend_dir = ROOT / "backend"
     if backend_dir.is_dir():
@@ -45,7 +46,7 @@ def main():
             try:
                 with urllib.request.urlopen(f"http://{host}:{port}/api/health", timeout=2) as response:
                     if response.status == 200:
-                        webbrowser.open(f"http://{host}:{port}")
+                        webbrowser.open(f"http://{host}:{port}{entry_path}")
                         return
             except Exception as exc:
                 raise RuntimeError("8766 端口已被其他程序占用，请关闭冲突程序后重试。") from exc
@@ -81,7 +82,7 @@ def main():
         for _ in range(60):
             try:
                 with urllib.request.urlopen(f"http://{host}:{port}/api/health", timeout=1):
-                    webbrowser.open(f"http://{host}:{port}")
+                    webbrowser.open(f"http://{host}:{port}{entry_path}")
                     log("Browser opened")
                     return
             except Exception:
