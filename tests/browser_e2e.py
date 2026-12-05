@@ -111,6 +111,27 @@ def main():
         product_id=next(x['id'] for x in stored if x['sku']==cart_sku)
         assert participant_page.request.post(BASE+f'/api/admin/commerce/products/{product_id}/unpublish').status==403
         page.screenshot(path=str(SHOTS/'09-admin-commerce.png'),full_page=True)
+        shelf_url = BASE + f'/pets/{participant_pet_id}/wardrobe'
+        extra_products = []
+        for number in range(3):
+            title = f'橱窗验收 {number + 1}'
+            created = page.request.post(BASE + '/api/admin/commerce/products', data={
+                'sku': f'{cart_sku}-{number}', 'title': title, 'product_type': 'virtual_item',
+                'price_cents': 100, 'stock_on_hand': 1, 'currency': 'CNY',
+            })
+            assert created.ok, created.text()
+            entry_id = next(row['id'] for row in page.request.get(BASE + '/api/admin/commerce/products').json() if row['title'] == title)
+            assert page.request.post(BASE + f'/api/admin/commerce/products/{entry_id}/publish').ok
+            extra_products.append((entry_id, title))
+        participant_page.goto(shelf_url)
+        for title in ['购物车验收商品', *(title for _, title in extra_products)]:
+            participant_page.get_by_text(title, exact=True).wait_for()
+        for entry_id, title in extra_products:
+            assert page.request.post(BASE + f'/api/admin/commerce/products/{entry_id}/unpublish').ok
+        participant_page.reload()
+        participant_page.get_by_text('购物车验收商品', exact=True).wait_for()
+        for _, title in extra_products:
+            assert participant_page.get_by_text(title, exact=True).count() == 0
         participant_page.goto(BASE+'/shop')
         participant_page.get_by_role('button',name='加入购物车',exact=True).click()
         participant_page.locator('.shop-line').wait_for()
