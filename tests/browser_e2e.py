@@ -104,7 +104,7 @@ def main():
         page.get_by_label('库存总量',exact=True).fill('3')
         page.get_by_role('button',name='保存商品草稿',exact=True).click()
         page.get_by_role('status').filter(has_text='商品草稿已保存').wait_for()
-        item=page.locator('.commerce-row').filter(has_text=cart_sku)
+        item=page.locator('.commerce-row').filter(has_text=cart_sku + ' ·')
         item.get_by_role('button',name='上架',exact=True).click()
         page.get_by_role('status').filter(has_text='商品已上架').wait_for()
         stored=page.request.get(BASE+'/api/admin/commerce/products').json()
@@ -152,7 +152,7 @@ def main():
         assert page.request.get(BASE+'/api/commerce/orders/'+placed[0]['id']).status==404
         page.get_by_role('button',name='刷新数据',exact=True).click()
         page.get_by_role('heading',name=placed[0]['order_no'],exact=True).wait_for()
-        item=page.locator('.commerce-row').filter(has_text=cart_sku).first
+        item=page.locator('.commerce-row').filter(has_text=cart_sku + ' ·').first
         item.get_by_role('button',name='编辑',exact=True).click()
         page.get_by_label('售价（元）',exact=True).fill('24.90')
         page.get_by_label('库存总量',exact=True).fill('4')
