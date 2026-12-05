@@ -31,6 +31,8 @@ def main():
     npm=shutil.which('npm.cmd' if os.name=='nt' else 'npm')
     ensure_frontend(ROOT/'frontend',npm,run)
     run([PY,'-m','alembic','-c','backend/alembic.ini','upgrade','head'])
+    if '--local-admin' in sys.argv:
+        run([PY, ROOT/'scripts'/'init_local_admin.py'])
     def open_when_ready():
         import time,urllib.request
         for _ in range(30):

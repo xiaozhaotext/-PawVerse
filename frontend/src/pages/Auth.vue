@@ -11,8 +11,8 @@ async function confirmReset(){busy.value=true;error.value='';notice.value='';try
 <h2>{{recovery?'找回账号密码':register?'创建你的账号':'欢迎回家'}}</h2>
 <template v-if="!recovery">
 <label v-if="register">你的称呼<input v-model="name" required maxlength="80" autocomplete="nickname"></label>
-<label>邮箱<input v-model="email" type="email" required autocomplete="email"></label>
-<label>密码<input v-model="password" type="password" required minlength="8" maxlength="128" :autocomplete="register?'new-password':'current-password'"><small>至少 8 位字符</small></label>
+<label>{{register?'邮箱':'邮箱或管理员账号'}}<input v-model="email" :type="register?'email':'text'" required :autocomplete="register?'email':'username'"></label>
+<label>密码<input v-model="password" type="password" required :minlength="register?8:5" maxlength="128" :autocomplete="register?'new-password':'current-password'"><small v-if="register">至少 8 位字符</small></label>
 </template>
 <template v-else>
 <label>注册邮箱<input v-model="email" type="email" required autocomplete="email"></label>
